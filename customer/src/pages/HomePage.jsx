@@ -3,16 +3,13 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAppState } from "../context/AppState.jsx";
 import { useMenu, isOutOfStock, discountPct, rankItems, isSpecialTab } from "../hooks/useMenu.js";
-import { useMyOrders } from "../hooks/useMyOrders.js";
 import { useRestaurantProfile } from "../hooks/useRestaurantProfile.js";
-import { isActiveOrder, STATUS_LABEL } from "../utils/orderStatus.js";
 import SearchRow from "../components/SearchRow.jsx";
 import BannerCarousel from "../components/BannerCarousel.jsx";
 import OffersRail from "../components/OffersRail.jsx";
 import CategoryTiles from "../components/CategoryTiles.jsx";
 import ItemCard from "../components/ItemCard.jsx";
 import ItemDetailSheet from "../components/ItemDetailSheet.jsx";
-import StatusStepper from "../components/StatusStepper.jsx";
 import { MenuSkeleton } from "../components/ui/Skeleton.jsx";
 import { EmptyState, ErrorState } from "../components/StateViews.jsx";
 import Icon from "../components/ui/Icon.jsx";
@@ -25,7 +22,6 @@ export default function HomePage() {
   const { cart, table, filters } = useAppState();
   const profile = useRestaurantProfile();
   const { items, grouped, loading, error, reload, categoryImage, categoryIcon } = useMenu({ diet: filters.diet });
-  const { orders } = useMyOrders();
   const [openItem, setOpenItem] = useState(null);
   // Slider data — real sales and coupons live right now; nothing hardcoded.
   const [bestSellers, setBestSellers] = useState([]);
@@ -62,20 +58,11 @@ export default function HomePage() {
   const specials  = useMemo(() => orderable.filter((i) => i.isTodaysSpecial), [orderable]);
   const chefsPicks = useMemo(() => orderable.filter((i) => i.isChefsPick), [orderable]);
   const fastItems = useMemo(() => orderable.filter((i) => i.isFastAvailable), [orderable]);
-  const live    = (orders || []).filter(isActiveOrder).slice(0, 2);
 
   return (
     <>
       <SearchRow search={filters.search} onSearch={onSearch} diet={filters.diet} onDiet={filters.setDiet} />
 
-      {live.map((o) => (
-        <Link key={o._id} to={`/order/${o._id}`} className="live-card" aria-label={`Track order ${o.orderId}`}>
-          <div className="live-head">
-            <span className="pulse" /><b>Order #{o.orderId} · {STATUS_LABEL[o.status]}</b><span>Live</span>
-          </div>
-          <StatusStepper status={o.status} footer="Tap to track" />
-        </Link>
-      ))}
 
       {loading && !items && <MenuSkeleton withHero />}
       {!loading && error && !items && <ErrorState message={error} onRetry={reload} />}

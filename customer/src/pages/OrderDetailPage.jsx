@@ -217,7 +217,7 @@ export default function OrderDetailPage() {
               {PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus} · {order.paymentMethod === "Both" ? "Cash + Online" : order.paymentMethod}
             </span>
           </div>
-          <div className="price" style={{ fontSize: 22 }}>₹{order.total}</div>
+          <div className="price lg">₹{order.total}</div>
         </div>
 
         {order.status === "AWAITING_PAYMENT" && (

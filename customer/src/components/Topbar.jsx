@@ -4,32 +4,38 @@ import { useRestaurantProfile } from "../hooks/useRestaurantProfile.js";
 import Icon from "./ui/Icon.jsx";
 import TableBadge from "./TableBadge.jsx";
 import { displayName } from "../brand.js";
+import { useTheme } from "../hooks/useTheme.js";
 
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 
-/** Sticky app header: help/options, greeting + table context, favorites, cart. */
+/** Sticky app header: greeting + table context, theme toggle, favorites, cart.
+ * (Help & Support lives in Profile.) */
 export default function Topbar() {
   const { auth, table, cart, favorites } = useAppState();
   const profile = useRestaurantProfile();
   const first = (auth.user?.name || "").split(" ")[0];
   // CUS-04: the cart shows table / order type once, in its own top block.
   const onCart = useLocation().pathname === "/cart";
+  const theme = useTheme();
+  const toDark = theme.resolved !== "dark";
 
   return (
     <header className="topbar">
-      <Link to="/help" className="icon-btn" aria-label="Help and support">
-        <Icon name="bars" />
-      </Link>
-
       <div className="hello">
         <small>Hi{first ? `, ${first}` : ""}! {greeting()} 👋</small>
         <h1>{table.isDineIn ? table.tableLabel : displayName(profile)}</h1>
         {!onCart && <TableBadge compact />}
       </div>
 
+      <button
+        type="button" className="icon-btn theme-btn" onClick={theme.toggle}
+        aria-label={toDark ? "Switch to dark mode" : "Switch to light mode"} title={toDark ? "Dark mode" : "Light mode"}
+      >
+        <Icon name={toDark ? "moon" : "sun"} />
+      </button>
       <Link
         to="/favorites" className={`icon-btn${favorites.count > 0 ? " on" : ""}`}
         aria-label={`Favorites${favorites.count ? ` (${favorites.count})` : ""}`}

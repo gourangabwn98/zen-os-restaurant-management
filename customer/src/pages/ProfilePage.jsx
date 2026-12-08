@@ -9,7 +9,7 @@ import {
   getMyNotifications, NOTIFICATIONS_CHANGED,
 } from "../services/notificationService.js";
 import Button from "../components/ui/Button.jsx";
-import { getTheme, setTheme } from "../theme.js";
+import { useTheme } from "../hooks/useTheme.js";
 
 export default function ProfilePage() {
   const nav = useNavigate();
@@ -176,16 +176,16 @@ function LoggedInView({ nav, auth }) {
   );
 }
 
-/** Light / dark theme (client-only, remembered on this phone). */
+/** Light / dark / follow-the-phone theme (client-only, remembered on this phone). */
 function AppearanceCard() {
-  const [theme, setLocal] = useState(getTheme);
-  const pick = (t) => { setTheme(t); setLocal(t); };
+  const { choice: theme, set: pick } = useTheme();
   return (
     <div className="card">
       <b>Appearance</b>
       <div className="seg" role="group" aria-label="Theme" style={{ marginTop: 10 }}>
         <button type="button" aria-pressed={theme === "light"} onClick={() => pick("light")}>☀️ Light</button>
         <button type="button" aria-pressed={theme === "dark"} onClick={() => pick("dark")}>🌙 Dark</button>
+        <button type="button" aria-pressed={theme === "system"} onClick={() => pick("system")}>📱 System</button>
       </div>
     </div>
   );
@@ -211,8 +211,8 @@ function MenuRow({ icon, label, to, onClick, danger, count = 0 }) {
       <span>{label}</span>
       {count > 0 && (
         <span aria-label={`${count} new`} style={{
-          marginLeft: "auto", minWidth: 22, height: 22, padding: "0 7px", borderRadius: 999,
-          background: "var(--brand)", color: "#fff", fontSize: 12, fontWeight: 800,
+          marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999,
+          background: "var(--brand)", color: "var(--on-brand)", fontSize: 11, fontWeight: 700,
           display: "inline-grid", placeItems: "center",
         }}>{count > 9 ? "9+" : count}</span>
       )}

@@ -33,7 +33,7 @@ export default function DeliveryTracker({ view, riderLocation, owner = false }) 
           <b>{view.label}</b>
         </div>
         {st === "SEARCHING" && <p className="small muted" style={{ margin: "6px 0 0" }}>The restaurant is finding a delivery partner for your order.</p>}
-        {st === "PICKED_UP" && eta?.text && <p style={{ margin: "6px 0 0", fontSize: 18, fontWeight: 800 }}>Arriving in about {eta.text}</p>}
+        {st === "PICKED_UP" && eta?.text && <p style={{ margin: "6px 0 0", fontSize: 16, fontWeight: 700 }}>Arriving in about {eta.text}</p>}
         {st === "PICKED_UP" && !eta && riderPos && view.approxDistanceMeters != null && (
           <p className="small" style={{ margin: "6px 0 0" }}>Rider is about {(view.approxDistanceMeters / 1000).toFixed(1)} km away (straight line)</p>
         )}
@@ -42,7 +42,7 @@ export default function DeliveryTracker({ view, riderLocation, owner = false }) 
             {STEPS.map(([s, label], i) => (
               <li key={s} style={{ flex: 1, textAlign: "center" }}>
                 <div style={{ height: 5, borderRadius: 9, background: i <= idx ? "var(--brand)" : "var(--line)" }} />
-                <span className="small" style={{ fontSize: 10.5, fontWeight: i === idx ? 800 : 500, color: i <= idx ? "var(--text)" : "var(--muted, #999)" }}>{label}</span>
+                <span className="small" style={{ fontSize: 10.5, fontWeight: i === idx ? 700 : 500, color: i <= idx ? "var(--text)" : "var(--text-3)" }}>{label}</span>
               </li>
             ))}
           </ol>
@@ -52,7 +52,7 @@ export default function DeliveryTracker({ view, riderLocation, owner = false }) 
       {owner && view.otp && (
         <div className="card" style={{ textAlign: "center" }}>
           <div className="small muted">Share this code with your delivery partner at the door</div>
-          <div style={{ fontSize: 34, fontWeight: 900, letterSpacing: 10, margin: "4px 0" }} aria-label={`Hand-over code ${view.otp.split("").join(" ")}`}>{view.otp}</div>
+          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 8, margin: "4px 0", fontVariantNumeric: "tabular-nums" }} aria-label={`Hand-over code ${view.otp.split("").join(" ")}`}>{view.otp}</div>
           <div className="small muted">Only give it when you have your order.</div>
         </div>
       )}
@@ -70,7 +70,7 @@ export default function DeliveryTracker({ view, riderLocation, owner = false }) 
 
       {view.rider && moving && (
         <div className="card" style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 30 }} aria-hidden="true">🛵</span>
+          <span style={{ fontSize: 26 }} aria-hidden="true">🛵</span>
           <span style={{ flex: 1 }}><b>{view.rider.name || "Your delivery partner"}</b><span className="small muted" style={{ display: "block" }}>Delivery partner</span></span>
           {owner && view.rider.phone
             ? <a className="btn btn-ghost btn-sm" href={`tel:${view.rider.phone}`}>📞 Call</a>

@@ -29,7 +29,7 @@ export default function TrackPage() {
   }, [token]);
 
   return (
-    <div style={{ maxWidth: 560, margin: "0 auto", padding: "16px 14px 40px" }}>
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "calc(16px + var(--safe-t)) var(--gutter) calc(40px + var(--safe-b))" }}>
       <div className="page-h" style={{ marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>{view ? `Order #${view.orderNo}` : "Track your order"}</h2>
         {view?.restaurant?.name && <p className="small muted" style={{ margin: "2px 0 0" }}>from {view.restaurant.name}</p>}
