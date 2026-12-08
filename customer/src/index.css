@@ -367,6 +367,21 @@ h1,h2,h3,h4,p{margin:0}
 .help-grid a,.help-grid button{min-height:96px;border:0;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:700;text-decoration:none}
 .help-grid span{font-size:28px}
 .help-grid .hot{background:var(--brand);color:#fff;box-shadow:var(--sh-brand)}
+/* Help & Support contact card */
+.support-card{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:18px 16px;margin:8px 0 14px}
+.support-card .sc-name{font-size:20px;font-weight:850;margin:0;letter-spacing:-.01em}
+.support-card .sc-sub{margin:2px 0 12px;color:var(--text-2);font-size:13.5px}
+.support-card .sc-list{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:640px){.support-card{padding:22px 24px}.support-card .sc-list{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+.sc-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px;border-radius:var(--r-md);background:var(--surface-2);color:var(--text);text-decoration:none;min-width:0}
+a.sc-row:hover,a.sc-row:focus-visible{background:var(--brand-tint)}
+a.sc-row:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.sc-row .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface);font-size:20px;flex:none}
+.sc-row .tx{min-width:0;display:flex;flex-direction:column}
+.sc-row .lb{font-size:12px;color:var(--text-2);font-weight:650}
+.sc-row .vl{font-weight:750;font-size:15.5px;overflow-wrap:anywhere}
+.sc-row.na .vl{color:var(--text-3);font-weight:600;font-size:14px}
+.sc-empty{margin:0;padding:12px;border-radius:var(--r-md);background:var(--surface-2);color:var(--text-2);font-size:14px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface-2);border-radius:var(--r-pill);padding:4px;gap:4px}
 .seg button{min-height:44px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--text-2);font-weight:700;padding:0 8px;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--brand);color:#fff}
