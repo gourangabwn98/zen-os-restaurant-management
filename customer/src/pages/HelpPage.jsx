@@ -1,16 +1,89 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { submitSupportTicket } from "../services/supportService.js";
+import { getSupportContact } from "../services/restaurantService.js";
 import { useAppState } from "../context/AppState.jsx";
-import { useRestaurantProfile } from "../hooks/useRestaurantProfile.js";
 import Button from "../components/ui/Button.jsx";
 import { PolicyLinks } from "./PolicyPage.jsx";
+import { BRAND } from "../brand.js";
+import { formatPhone, telHref, whatsappHref, mailtoHref } from "../utils/contact.js";
 
 const SUBJECTS = ["Order issue", "Billing / Payment", "Feedback", "General"];
+// This page is English-only and always names the restaurant exactly so.
+const RESTAURANT_NAME = BRAND.name; // "Hotel KHOAI"
+
+/** Admin-managed phone / email (Admin → Profile → Basic), fetched live. */
+function useSupportContact() {
+  const [state, setState] = useState({ loading: true, phone: "", email: "" });
+  useEffect(() => {
+    let alive = true;
+    getSupportContact()
+      .then(({ data }) => {
+        const c = data?.data || {};
+        if (alive) setState({ loading: false, phone: String(c.phone || "").trim(), email: String(c.email || "").trim() });
+      })
+      .catch(() => { if (alive) setState({ loading: false, phone: "", email: "" }); });
+    return () => { alive = false; };
+  }, []);
+  return state;
+}
+
+function ContactCard() {
+  const { loading, phone, email } = useSupportContact();
+  const tel = telHref(phone);
+  const wa = whatsappHref(phone);
+  const mail = mailtoHref(email, `Help request - ${RESTAURANT_NAME}`);
+  const nothing = !loading && !tel && !mail;
+
+  return (
+    <section className="support-card" aria-labelledby="support-name">
+      <h3 id="support-name" className="sc-name">{RESTAURANT_NAME}</h3>
+      <p className="sc-sub">Customer Help &amp; Support</p>
+
+      {loading ? (
+        <p className="sc-empty" role="status">Loading contact details…</p>
+      ) : nothing ? (
+        <p className="sc-empty">
+          Contact details aren't available right now. Please send us a message below, or ask any of our staff for help.
+        </p>
+      ) : (
+        <div className="sc-list">
+          {tel ? (
+            <a className="sc-row" href={tel} aria-label={`Call ${RESTAURANT_NAME} on ${formatPhone(phone)}`}>
+              <span className="ic" aria-hidden="true">📞</span>
+              <span className="tx"><span className="lb">Mobile number · tap to call</span><span className="vl">{formatPhone(phone)}</span></span>
+            </a>
+          ) : (
+            <div className="sc-row na">
+              <span className="ic" aria-hidden="true">📞</span>
+              <span className="tx"><span className="lb">Mobile number</span><span className="vl">Not available</span></span>
+            </div>
+          )}
+          {mail ? (
+            <a className="sc-row" href={mail} aria-label={`Email ${RESTAURANT_NAME} at ${email}`}>
+              <span className="ic" aria-hidden="true">✉️</span>
+              <span className="tx"><span className="lb">Email address · tap to email</span><span className="vl">{email}</span></span>
+            </a>
+          ) : (
+            <div className="sc-row na">
+              <span className="ic" aria-hidden="true">✉️</span>
+              <span className="tx"><span className="lb">Email address</span><span className="vl">Not available</span></span>
+            </div>
+          )}
+          {wa && (
+            <a className="sc-row" href={wa} target="_blank" rel="noreferrer">
+              <span className="ic" aria-hidden="true">💬</span>
+              <span className="tx"><span className="lb">WhatsApp</span><span className="vl">Chat with us</span></span>
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function HelpPage() {
   const { auth } = useAppState();
-  const profile = useRestaurantProfile();
   const [name, setName]   = useState(auth.user?.name  || "");
   const [phone, setPhone] = useState(auth.user?.phone || "");
   const [subject, setSubject] = useState(SUBJECTS[0]);
@@ -36,22 +109,12 @@ export default function HelpPage() {
   return (
     <>
       <div className="page-h">
-        <h2>How can we help?</h2>
+        <h2>Help &amp; Support</h2>
         <p>Reach the restaurant directly, or send us a message.</p>
       </div>
 
-      {/* ── Quick contact ── */}
-      {(profile?.phone || profile?.email) && (
-        <div className="help-grid">
-          {profile?.phone && <a href={`tel:${profile.phone}`} className="hot"><span>📞</span>Call</a>}
-          {profile?.phone && (
-            <a href={`https://wa.me/91${profile.phone.replace(/\D/g, "").slice(-10)}`} target="_blank" rel="noreferrer">
-              <span>💬</span>WhatsApp
-            </a>
-          )}
-          {profile?.email && <a href={`mailto:${profile.email}`}><span>✉️</span>Email</a>}
-        </div>
-      )}
+      {/* ── Contact (admin-managed, fetched from the server) ── */}
+      <ContactCard />
 
       {/* ── Form ── */}
       <div className="sec-h"><h3>Send us a message</h3></div>
