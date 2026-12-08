@@ -93,7 +93,7 @@ export default function LoginPage() {
           <img src={BRAND.wordmark} alt="" className="auth-word" height="34" />
           <span className="auth-name">{BRAND.name}</span>
         </div>
-        <h3 style={{ fontSize: 24, fontWeight: 850, letterSpacing: "-.02em" }}>
+        <h3>
           {step === "phone" ? "Log in to order" : "Verify your number"}
         </h3>
         <p className="muted small" style={{ marginTop: 4 }}>

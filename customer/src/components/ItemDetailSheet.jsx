@@ -58,7 +58,7 @@ export default function ItemDetailSheet({ item, onClose, onAdd }) {
       {item.description && <p className="muted">{item.description}</p>}
 
       <div className="pf" style={{ marginTop: 16 }}>
-        <div className="price" style={{ fontSize: 24 }}>
+        <div className="price lg">
           ₹{unit}{hasOriginal && !extra && <s>₹{item.originalPrice}</s>}
         </div>
         {unavailable

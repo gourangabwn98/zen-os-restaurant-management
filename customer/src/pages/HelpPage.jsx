@@ -121,7 +121,7 @@ export default function HelpPage() {
 
       {sent ? (
         <div className="card center" style={{ padding: "26px 16px" }}>
-          <div style={{ fontSize: 40 }} aria-hidden="true">✅</div>
+          <div style={{ fontSize: 34 }} aria-hidden="true">✅</div>
           <div style={{ fontWeight: 800, marginTop: 8 }}>Message sent!</div>
           <p className="muted small" style={{ marginTop: 4 }}>We usually reply within a few hours.</p>
           <button type="button" className="link-btn" style={{ marginTop: 14 }} onClick={() => setSent(false)}>

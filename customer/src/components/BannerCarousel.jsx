@@ -63,8 +63,9 @@ export default function BannerCarousel({ banners, specials = [], chefsPicks = []
           return (
             <div key={`s${i}`} className={`slide${s.kind ? ` k-${s.kind}` : ""}`} aria-hidden={hidden}>
               <div style={{ minWidth: 0 }}>
-                <span className="pill">{item ? s.pill : tableLabel ? `${tableLabel} · Dine-in` : "Hot & fresh"}</span>
+                <span className="pill">{s.kind === "chef" ? "✨ " : ""}{item ? s.pill : tableLabel ? `${tableLabel} · Dine-in` : "Hot & fresh"}</span>
                 <h2>{item ? item.name : <>Crave it?<br />We’ll cook it.</>}</h2>
+                {item?.nameBn && <span className="bn" lang="bn">{item.nameBn}</span>}
                 <p>{item ? (item.description || item.category) : "Order from your phone. Straight to the kitchen — no waiting for the menu."}</p>
                 <button type="button" className="btn-cta" tabIndex={hidden ? -1 : 0} onClick={() => (item ? onAdd(item) : onBrowse())}>
                   {item ? `Add · ₹${item.price}` : "Order Now"}<i><Icon name="arrow" /></i>

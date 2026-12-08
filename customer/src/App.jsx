@@ -74,11 +74,12 @@ export default function App() {
           toastOptions={{
             duration: 2500,
             style: {
-              fontFamily: "var(--font)", fontSize: 14, fontWeight: 650, borderRadius: 999,
-              background: "var(--text)", color: "var(--bg)", padding: "10px 16px", boxShadow: "var(--sh-2)",
+              fontFamily: "var(--font)", fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, borderRadius: 14,
+              background: "var(--bg-surface-elevated)", color: "var(--text)", border: "1px solid var(--border-strong)",
+              padding: "10px 14px", boxShadow: "var(--sh-2)", maxWidth: "min(92vw, 420px)",
             },
-            success: { iconTheme: { primary: "#1F9D55", secondary: "#fff" } },
-            error:   { iconTheme: { primary: "#E1460E", secondary: "#fff" } },
+            success: { iconTheme: { primary: "var(--ok)", secondary: "var(--surface)" } },
+            error:   { iconTheme: { primary: "var(--danger)", secondary: "var(--surface)" } },
           }}
         />
         <Shell>

@@ -15,14 +15,14 @@ export default function QtyStepper({ qty, onInc, onDec, size, label = "Quantity"
   );
 }
 
-/** Round "+" add button — swaps to a QtyStepper once the item is in the cart. */
+/** "Add +" pill — swaps to a QtyStepper once the item is in the cart. */
 export function AddButton({ onClick, label = "Add to cart" }) {
   return (
     <button
       type="button" className="plus" aria-label={label}
       onClick={(e) => { e.stopPropagation(); onClick(e); }}
     >
-      <Icon name="plus" />
+      Add <Icon name="plus" />
     </button>
   );
 }

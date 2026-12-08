@@ -25,10 +25,10 @@ function Simple({ restaurant, drop, rider }) {
     <g><circle cx={q.x} cy={q.y} r={span / r} fill={color} stroke="#fff" strokeWidth={span / 120} /><text x={q.x + span / 14} y={q.y + span / 50} fontSize={span / 11} fill="currentColor">{label}</text></g>
   ); };
   return (
-    <svg viewBox={`${-span} ${-span} ${span * 2} ${span * 2}`} style={{ width: "100%", height: 260, background: "var(--bg)", borderRadius: 16 }} role="img" aria-label="Delivery positions">
+    <svg viewBox={`${-span} ${-span} ${span * 2} ${span * 2}`} style={{ width: "100%", height: "clamp(200px, 38vh, 260px)", background: "var(--surface-2)", borderRadius: 14 }} role="img" aria-label="Delivery positions">
       {ok(rider) && <line x1={xy(rider).x} y1={xy(rider).y} x2={0} y2={0} stroke="var(--brand)" strokeDasharray={span / 30} strokeWidth={span / 150} />}
       {dot(restaurant, "#7c5cff", "Restaurant", 16)}
-      {dot(drop, "#e1460e", "You", 14)}
+      {dot(drop, "#d34817", "You", 14)}
       {dot(rider, "#1f9d55", "Rider", 13)}
     </svg>
   );
@@ -49,7 +49,7 @@ export default function TrackingMap({ restaurant, drop, rider, onEta }) {
       if (!alive) return;
       if (!g || !box.current) { setUseSimple(true); return; }
       map.current = new g.Map(box.current, { center: drop, zoom: 14, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy" });
-      routeLine.current = new g.Polyline({ map: map.current, strokeColor: "#E1460E", strokeWeight: 5, strokeOpacity: 0.85 });
+      routeLine.current = new g.Polyline({ map: map.current, strokeColor: "#D34817", strokeWeight: 5, strokeOpacity: 0.85 });
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,7 +88,7 @@ export default function TrackingMap({ restaurant, drop, rider, onEta }) {
   }, [rider, drop, onEta]);
 
   if (useSimple) return <Simple restaurant={restaurant} drop={drop} rider={rider} />;
-  return <div ref={box} style={{ width: "100%", height: 300, borderRadius: 16 }} />;
+  return <div ref={box} style={{ width: "100%", height: "clamp(220px, 42vh, 300px)", borderRadius: 14 }} />;
 }
 
 export { metres };
