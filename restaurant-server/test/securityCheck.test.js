@@ -40,4 +40,31 @@ r = checkSecurityConfig({ NODE_ENV: "development", JWT_SECRET: strong });
 assert.deepEqual(r.warnings, [], "dev without SMS/TZ is fine");
 const out = JSON.stringify(checkSecurityConfig({ ...base, JWT_SECRET: "Zq9xKwVb" }));
 assert.ok(!out.includes("Zq9xKwVb"), "never prints the secret");
+// PhonePe V2 (opt-in) — V1 stays the default and a bare config adds no warnings.
+r = checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V1" });
+assert.deepEqual(r.warnings, [], "V1 explicitly selected: nothing to warn about");
+r = checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V2" });
+assert.ok(r.warnings.some((w) => /PHONEPE_CLIENT_ID [+] PHONEPE_CLIENT_SECRET not set/.test(w)));
+assert.ok(r.warnings.some((w) => /PHONEPE_WEBHOOK_USERNAME [+] PHONEPE_WEBHOOK_PASSWORD not set/.test(w)));
+r = checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V2", PHONEPE_CLIENT_ID: "id", PHONEPE_CLIENT_SECRET: "sec-do-not-print", PHONEPE_CLIENT_VERSION: "1",
+  PHONEPE_WEBHOOK_USERNAME: "u", PHONEPE_WEBHOOK_PASSWORD: "a-long-random-password-1234" });
+assert.deepEqual(r.warnings, [], "fully configured V2 passes");
+r = checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V3" });
+assert.ok(r.warnings.some((w) => /not recognised/.test(w)));
+r = checkSecurityConfig({ ...base, PHONEPE_CLIENT_ID: "id" });
+assert.ok(r.warnings.some((w) => /ignored; PhonePe V1/.test(w)), "V2 keys without V2 selected are called out");
+assert.ok(!JSON.stringify(checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V2", PHONEPE_CLIENT_SECRET: "sec-do-not-print" })).includes("sec-do-not-print"), "never prints a value");
+
+// V2 webhook credential hygiene (names only — values are never printed).
+const v2full = { ...base, PHONEPE_API_VERSION: "V2", PHONEPE_CLIENT_ID: "id", PHONEPE_CLIENT_SECRET: "sec", PHONEPE_CLIENT_VERSION: "1" };
+r = checkSecurityConfig({ ...v2full, PHONEPE_WEBHOOK_USERNAME: "same", PHONEPE_WEBHOOK_PASSWORD: "same" });
+assert.ok(r.warnings.some((w) => /PHONEPE_WEBHOOK_PASSWORD is weak/.test(w)), "password equal to username is flagged");
+r = checkSecurityConfig({ ...v2full, PHONEPE_WEBHOOK_USERNAME: "hooks", PHONEPE_WEBHOOK_PASSWORD: "short-pw" });
+assert.ok(r.warnings.some((w) => /is weak/.test(w)), "a short password is flagged");
+r = checkSecurityConfig({ ...v2full, PHONEPE_WEBHOOK_USERNAME: "hooks", PHONEPE_WEBHOOK_PASSWORD: "a-long-random-password-1234" });
+assert.deepEqual(r.warnings, [], "a strong password and full V2 config → no warnings");
+assert.ok(!JSON.stringify(checkSecurityConfig({ ...v2full, PHONEPE_WEBHOOK_USERNAME: "u", PHONEPE_WEBHOOK_PASSWORD: "pw-do-not-print" })).includes("pw-do-not-print"), "values never printed");
+r = checkSecurityConfig({ ...base, PHONEPE_API_VERSION: "V2", PHONEPE_CLIENT_ID: "id", PHONEPE_CLIENT_SECRET: "sec", PHONEPE_WEBHOOK_USERNAME: "hooks", PHONEPE_WEBHOOK_PASSWORD: "a-long-random-password-1234" });
+assert.ok(r.warnings.some((w) => /PHONEPE_CLIENT_VERSION is not set/.test(w)));
+
 console.log("securityCheck: all tests passed");

@@ -1,6 +1,6 @@
 import express from "express";
 import {
-  initiatePhonePe, phonePeOrderStatus, phonePeCallback,
+  initiatePhonePe, phonePeOrderStatus, phonePeCallback, phonePeWebhook,
 } from "../controllers/paymentController.js";
 import { protect, optionalProtect, dbFromHeader } from "../middleware/authMiddleware.js";
 import { objectIdParam } from "../middleware/validateIds.js";
@@ -23,5 +23,9 @@ router.get("/phonepe/status/:orderId", autoAuth, phonePeOrderStatus);
 
 // PhonePe → us, server-to-server. Authenticated by the X-VERIFY checksum, not a JWT.
 router.post("/phonepe/callback", dbFromHeader, phonePeCallback);
+
+// PhonePe → us, Standard Checkout V2 webhook. Authenticated by the dashboard
+// username/password hash in `Authorization`, not a JWT. 503 while V1 is active.
+router.post("/phonepe/webhook", dbFromHeader, phonePeWebhook);
 
 export default router;

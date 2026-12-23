@@ -83,6 +83,7 @@ const run = async () => {
       _doc: doc,
       writes: 0,
       async findById() { return this._doc; },
+      async updateOne() { return { matchedCount: 1, modifiedCount: 0 }; }, // flagRecon's $addToSet — not exercised here
       async findOneAndUpdate(filter, update) {
         for (const [k, g] of Object.entries(filter)) {
           const cur = getPath(this._doc, k);

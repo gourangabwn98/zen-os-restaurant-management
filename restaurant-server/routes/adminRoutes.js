@@ -14,6 +14,9 @@ import {
 import { objectIdParam } from "../middleware/validateIds.js";
 import { previewCombined, printCombined, paySelected, completeSelectedOrders, getOrderGroup } from "../controllers/combinedBillController.js";
 import { settleOrders, reopenOrderBill } from "../controllers/billingController.js";
+import {
+  getPaymentReviews, getPaymentDetail, recheckPayment, startRefund, checkRefund, resolvePaymentReview,
+} from "../controllers/paymentAdminController.js";
 
 const router = express.Router();
 // Malformed ids → 404, never a CastError 500 (middleware/validateIds.js).
@@ -43,6 +46,15 @@ router.post("/orders/:id/print-bill",requireStaff, printBill);
 // completes served orders) and admin-only reopen of a mistaken settlement.
 router.post("/orders/settle",        requireStaff, requireWaiterOnDuty, settleOrders);
 router.post("/orders/:id/reopen-bill", requireManagement, reopenOrderBill);
+
+// PhonePe payment review (services/paymentReconService.js). Viewing and re-checking
+// with PhonePe: admin or manager. Moving money (refund) and closing a review: admin only.
+router.get("/payments/review",                        requireManagement, getPaymentReviews);
+router.get("/orders/:id/payment/detail",              requireManagement, getPaymentDetail);
+router.post("/orders/:id/payment/recheck",            requireManagement, recheckPayment);
+router.post("/orders/:id/payment/refund",             requireAdmin,      startRefund);
+router.post("/orders/:id/payment/refunds/:refundId/check", requireManagement, checkRefund);
+router.post("/orders/:id/payment/resolve",            requireAdmin,      resolvePaymentReview);
 
 // Admin only — account/user management
 // Admin → Insights: revenue by item/category, making cost, gross profit.

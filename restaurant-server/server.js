@@ -30,6 +30,8 @@ import {
 } from "./sockets/socket.js";
 import { runDueOffers } from "./services/notificationService.js";
 import { runPayFirstTick } from "./services/payFirstService.js";
+import { runPaymentReconTick } from "./services/paymentReconService.js";
+import { phonePeApiVersion } from "./services/paymentService.js";
 import { autoSendDueOrders } from "./services/orderService.js";
 import { ensureSmartCategories } from "./services/smartCategoryService.js";
 import { ensureMenuSections } from "./services/categoryService.js";
@@ -209,6 +211,7 @@ connectDB().then(() => {
     } else {
       startScheduledOfferTick();
       startPayFirstTick();
+      startPaymentReconTick();
       startAutoSendTick();
       startDeliveryTick();
       startCategoryOrderingResetTick();
@@ -287,6 +290,33 @@ const startPayFirstTick = () => {
   };
   tick();
   setInterval(tick, PAY_FIRST_TICK_MS);
+};
+
+// ── PhonePe payment reconciliation (services/paymentReconService.js) ──────────
+// Re-checks every PENDING attempt (pay-first or not) and open refunds. V2 follows PhonePe's
+// documented polling schedule (3 s … 1 min), so it ticks every 10 s; V1 keeps the 60 s cadence.
+// Each attempt is claimed atomically, so a fast tick never double-checks and several instances are safe.
+const startPaymentReconTick = () => {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const mongoUri = process.env.MONGO_URI;
+      const conn = await getDB(mongoUri);
+      const tenantKey = tenantKeyFromUri(mongoUri);
+      const rr = await runPaymentReconTick({
+        models: getModels(conn),
+        onChanged: (o) => emitPaymentStatusChanged(tenantKey, o),
+        onPromoted: (o) => emitPayFirstPromoted(tenantKey, o),
+      });
+      if (rr.changed || rr.expired || rr.errors) console.log("💳 payment reconciliation:", rr);
+    } catch (err) {
+      console.error("payment reconciliation tick failed:", err.message);
+    } finally { running = false; }
+  };
+  tick();
+  setInterval(tick, phonePeApiVersion() === "V2" ? 10 * 1000 : 60 * 1000);
 };
 
 // ── Home delivery ───────────────────────────────────────────────────────────

@@ -39,6 +39,24 @@ export const checkSecurityConfig = (env = process.env) => {
     else if (prod && pe.env !== PHONEPE_ENVS.PRODUCTION)
       warnings.push("PhonePe is configured but PHONEPE_ENV is SANDBOX — real customers would be sent to the sandbox. Set PHONEPE_ENV=PRODUCTION.");
   }
+  // PhonePe Standard Checkout V2 is opt-in (PHONEPE_API_VERSION=V2); V1 stays the default.
+  // Names only — a value is never printed.
+  const ver = String(get("PHONEPE_API_VERSION")).toUpperCase();
+  if (ver && ver !== "V1" && ver !== "V2")
+    warnings.push(`PHONEPE_API_VERSION="${ver}" is not recognised — PhonePe V1 is used. Set V1 or V2.`);
+  if (ver === "V2") {
+    const noKeys = ["PHONEPE_CLIENT_ID", "PHONEPE_CLIENT_SECRET"].filter((k) => !get(k));
+    if (noKeys.length) warnings.push(`PHONEPE_API_VERSION=V2 but ${noKeys.join(" + ")} not set — the PhonePe gateway is DISABLED.`);
+    if (!get("PHONEPE_CLIENT_VERSION")) warnings.push("PHONEPE_CLIENT_VERSION is not set — defaulting to 1; copy the Client Version shown next to your Client Secret in the PhonePe dashboard.");
+    // The webhook password is the only thing authenticating PhonePe's calls to us. Names only, never values.
+    const hu = get("PHONEPE_WEBHOOK_USERNAME"), hp = get("PHONEPE_WEBHOOK_PASSWORD");
+    if (hu && hp && (hp === hu || hp.length < 16))
+      warnings.push("PHONEPE_WEBHOOK_PASSWORD is weak (same as the username, or under 16 characters) — use a long random value in both the dashboard and this server.");
+    const noHook = ["PHONEPE_WEBHOOK_USERNAME", "PHONEPE_WEBHOOK_PASSWORD"].filter((k) => !get(k));
+    if (noHook.length) warnings.push(`PhonePe V2: ${noHook.join(" + ")} not set — every PhonePe webhook will be rejected (401); payments are then confirmed only by status checks.`);
+  } else if (get("PHONEPE_CLIENT_ID") || get("PHONEPE_CLIENT_SECRET")) {
+    warnings.push("PHONEPE_CLIENT_ID/SECRET are set but PHONEPE_API_VERSION is not V2 — they are ignored; PhonePe V1 (salt key) is in use.");
+  }
   return { fatal, warnings };
 };
 

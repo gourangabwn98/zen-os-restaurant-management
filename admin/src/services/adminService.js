@@ -177,3 +177,11 @@ export const printCombinedBill    = (tableNo, orderIds, requestKey, guests) => a
 export const paySelectedOrders    = (tableNo, orderIds, paymentMethod) => api.post("/admin/combined-bill/pay", { tableNo, orderIds, paymentMethod });
 // BIL-01: "settle selected" (the route kept its old name) — never a hand completion.
 export const completeSelectedOrders = (tableNo, orderIds, paymentMethod) => api.post("/admin/combined-bill/complete", { tableNo, orderIds, paymentMethod });
+
+// ── PhonePe payment review (services/paymentReconService.js) ─────────────────
+export const getPaymentReviews = () => api.get("/admin/payments/review");
+export const getPaymentDetail = (orderId) => api.get(`/admin/orders/${orderId}/payment/detail`);
+export const recheckPhonePePayment = (orderId) => api.post(`/admin/orders/${orderId}/payment/recheck`);
+export const startPhonePeRefund = (orderId, attemptId, reason) => api.post(`/admin/orders/${orderId}/payment/refund`, { attemptId, reason });
+export const checkPhonePeRefund = (orderId, refundId) => api.post(`/admin/orders/${orderId}/payment/refunds/${encodeURIComponent(refundId)}/check`);
+export const resolvePaymentReview = (orderId, note) => api.post(`/admin/orders/${orderId}/payment/resolve`, { note });
