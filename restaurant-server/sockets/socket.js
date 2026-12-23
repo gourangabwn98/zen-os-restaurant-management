@@ -411,7 +411,6 @@ export const emitNewOrderPendingConfirmation = (tenantKey, order) => {
 export const emitOrderConfirmed = (tenantKey, order) => {
   emit(rooms.staff(tenantKey), "order:confirmed", { order });
   emit(rooms.order(tenantKey, order._id), "order:confirmed", { order });
-  emit(rooms.tenant(tenantKey), "new-order", order); // legacy
 };
 
 // Reduced, chef-safe view of an order — mirrors kitchenController.js's
@@ -435,7 +434,6 @@ export const emitOrderStatusChanged = (tenantKey, order, previousStatus) => {
   emit(rooms.staff(tenantKey), "order:status_changed", payload);
   emit(rooms.order(tenantKey, order._id), "order:status_changed", payload);
   emit(rooms.kitchen(tenantKey), "order:status_changed", { order: toKitchenSafeOrder(order), previousStatus });
-  emit(rooms.tenant(tenantKey), "order-status-updated", order); // legacy
 };
 
 export const emitOrderCancelled = (tenantKey, order, reason) => {
@@ -443,7 +441,6 @@ export const emitOrderCancelled = (tenantKey, order, reason) => {
   emit(rooms.staff(tenantKey), "order:cancelled", payload);
   emit(rooms.order(tenantKey, order._id), "order:cancelled", payload);
   emit(rooms.kitchen(tenantKey), "order:cancelled", { order: toKitchenSafeOrder(order), reason });
-  emit(rooms.tenant(tenantKey), "order-rejected", { order, reason }); // legacy
 };
 
 // Customer must NOT be able to trigger physical printing — these two
