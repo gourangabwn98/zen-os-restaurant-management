@@ -1092,11 +1092,12 @@ export const assertCanViewOrder = (req, order) => {
     return;
   }
 
-  // Guest: soft-check — only enforced if a token was actually supplied, so
-  // the current (unmodified this phase) customer app, which sends no token,
-  // keeps working exactly as before.
+  // Guest (no login): must present the guest order token issued for THIS
+  // order. Without it, anyone who knew or guessed an order id could read the
+  // diner's name, phone and delivery address. Placing an order needs a login
+  // now, so the customer app's own reads are covered by the owner check above.
   const token = req.headers["x-guest-order-token"];
-  if (token && !verifyGuestOrderToken(token, order._id)) {
+  if (!token || !verifyGuestOrderToken(token, order._id)) {
     const err = new Error("Not authorized to view this order");
     err.statusCode = 403;
     throw err;

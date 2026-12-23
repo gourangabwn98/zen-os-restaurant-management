@@ -37,7 +37,6 @@ import { ensureSmartCategories } from "./services/smartCategoryService.js";
 import { ensureMenuSections } from "./services/categoryService.js";
 import { categoryResetDay, isAfterCategoryResetBoundary, resetCategoryOrdering } from "./services/categoryOrderingService.js";
 import { resolveTimezone } from "./utils/menuSchedule.js";
-import { BRAND_NAME } from "./utils/brand.js";
 
 import authRoutes    from "./routes/authRoutes.js";
 import menuRoutes    from "./routes/menuRoutes.js";
@@ -149,17 +148,6 @@ app.use("/api/waiter-calls",      waiterCallRoutes);
 app.use("/api/coupons",           couponRoutes);
 app.use("/api/attendance",        attendanceRoutes);
 app.use("/api/delivery",          deliveryRoutes);
-
-app.get("/api/test-whatsapp/:phone", async (req, res) => {
-  const { sendWhatsAppBill } = await import("./utils/sendWhatsAppBill.js");
-  await sendWhatsAppBill(req.params.phone, {
-    orderId: "TEST001",
-    items: [{ name: "Cold Coffee", qty: 1, price: 60 }],
-    subtotal: 60, tax: 0, serviceCharge: 0, discount: 0, total: 60,
-    paymentMethod: "Cash", paymentStatus: "PAID", tableNo: 3,
-  }, BRAND_NAME);
-  res.json({ message: "WhatsApp test sent to +91" + req.params.phone });
-});
 
 // Offline Edition only: LAN-only health of the restaurant PC (DB replica
 // set, served apps). Not mounted in the cloud — /local/* stays a 404 there.
