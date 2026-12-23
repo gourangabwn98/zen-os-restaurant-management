@@ -474,6 +474,24 @@ const orderSchema = new mongoose.Schema({
     amount:                { type: Number, default: 0 }, // paise, server-derived from order.total
     lastCheckedAt:         { type: Date, default: null },
     raw:                   { type: mongoose.Schema.Types.Mixed, default: null }, // last gateway code, no PII
+    // The attempt (merchantTransactionId) that actually settled this order.
+    // Other successful attempts are duplicates — see PaymentAttempt / paymentRecon.
+    paidAttemptId:         { type: String, default: "" },
+  },
+  // Money-vs-order reconciliation (services/paymentService.js flagRecon). Set only
+  // by VERIFIED gateway results; never by a client. An order carrying a reason is
+  // never fulfilled by it: CANCELLED stays CANCELLED, nothing reaches the kitchen.
+  //   LATE_PAYMENT      verified payment arrived for a CANCELLED order
+  //   DUPLICATE_PAYMENT a second successful attempt (or gateway paid an already-PAID order)
+  //   AMOUNT_MISMATCH   PhonePe took a different amount than the bill
+  paymentRecon: {
+    reason:     { type: String, enum: ["", "LATE_PAYMENT", "DUPLICATE_PAYMENT", "AMOUNT_MISMATCH"], default: "" },
+    status:     { type: String, enum: ["", "OPEN", "REFUND_REQUESTED", "REFUNDED", "RESOLVED"], default: "" },
+    flaggedAt:  { type: Date, default: null },
+    attemptIds: { type: [String], default: [] },
+    resolvedAt: { type: Date, default: null },
+    resolvedBy: actorSchema,
+    note:       { type: String, default: "" },
   },
 
   rating:         { type: Number, min: 1, max: 5 },
@@ -1197,6 +1215,48 @@ const waiterCallSchema = new mongoose.Schema({
 waiterCallSchema.index({ order: 1, active: 1 }, { unique: true, partialFilterExpression: { active: true } });
 waiterCallSchema.index({ targets: 1, active: 1 });
 
+// ── PhonePe payment attempts / refunds (services/paymentService.js) ──────────
+// One row per gateway attempt, so a retry never hides an earlier attempt that
+// still succeeds. Order.payment mirrors the CURRENT attempt for older code/UI.
+const paymentAttemptSchema = new mongoose.Schema({
+  order:                 { type: mongoose.Schema.Types.ObjectId, ref: "Order", required: true, index: true },
+  provider:              { type: String, default: "PHONEPE" },
+  merchantTransactionId: { type: String, required: true },
+  amount:                { type: Number, required: true },           // paise asked for
+  state:                 { type: String, enum: ["CREATED", "PENDING", "SUCCESS", "FAILED", "AMOUNT_MISMATCH", "EXPIRED"], default: "CREATED" },
+  paidAmount:            { type: Number, default: 0 },               // paise PhonePe reported taking
+  phonepeTransactionId:  { type: String, default: "" },
+  // What this payment ended up being to the order:
+  // PRIMARY settled it · DUPLICATE paid an already-paid order · LATE paid a cancelled one · MISMATCH wrong amount
+  role:                  { type: String, enum: ["", "PRIMARY", "DUPLICATE", "LATE", "MISMATCH"], default: "" },
+  lastCheckedAt:         { type: Date, default: null },
+  nextCheckAt:           { type: Date, default: null },              // reconciliation back-off
+  checkCount:            { type: Number, default: 0 },
+  checkedBy:             actorSchema,                                // last manual re-check
+  raw:                   { type: mongoose.Schema.Types.Mixed, default: null }, // gateway code only, no PII
+}, { timestamps: true });
+paymentAttemptSchema.index({ merchantTransactionId: 1 }, { unique: true });
+paymentAttemptSchema.index({ state: 1, nextCheckAt: 1 });
+
+const paymentRefundSchema = new mongoose.Schema({
+  order:            { type: mongoose.Schema.Types.ObjectId, ref: "Order", required: true, index: true },
+  attemptId:        { type: String, required: true },                // the merchantTransactionId refunded
+  merchantRefundId: { type: String, required: true },
+  amount:           { type: Number, required: true },                // paise (full amount only)
+  state:            { type: String, enum: ["REQUESTED", "PENDING", "COMPLETED", "FAILED"], default: "REQUESTED" },
+  // One live (REQUESTED/PENDING/COMPLETED) refund per attempt: = attemptId while live, null once FAILED.
+  activeKey:        { type: String, default: null },
+  source:           { type: String, enum: ["ADMIN", "DASHBOARD"], default: "ADMIN" },
+  reason:           { type: String, default: "" },
+  requestedBy:      actorSchema,
+  lastCheckedAt:    { type: Date, default: null },
+  nextCheckAt:      { type: Date, default: null },
+  checkCount:       { type: Number, default: 0 },
+  raw:              { type: mongoose.Schema.Types.Mixed, default: null },
+}, { timestamps: true });
+paymentRefundSchema.index({ merchantRefundId: 1 }, { unique: true });
+paymentRefundSchema.index({ activeKey: 1 }, { unique: true, partialFilterExpression: { activeKey: { $type: "string" } } });
+
 // ── Main function: returns all models bound to a specific DB connection ────────
 export function getModels(conn) {
   if (!conn) throw new Error("No DB connection provided to getModels()");
@@ -1208,6 +1268,8 @@ export function getModels(conn) {
     MenuItem:          conn.models.MenuItem          || conn.model("MenuItem",          menuItemSchema),
     MenuTime:          conn.models.MenuTime          || conn.model("MenuTime",          menuTimeSchema),
     Order:             conn.models.Order             || conn.model("Order",             orderSchema),
+    PaymentAttempt:    conn.models.PaymentAttempt    || conn.model("PaymentAttempt",    paymentAttemptSchema),
+    PaymentRefund:     conn.models.PaymentRefund     || conn.model("PaymentRefund",     paymentRefundSchema),
     Counter:           conn.models.Counter           || conn.model("Counter",           counterSchema),
     Table:             conn.models.Table             || conn.model("Table",             tableSchema),
     TableSession:      conn.models.TableSession      || conn.model("TableSession",      tableSessionSchema),

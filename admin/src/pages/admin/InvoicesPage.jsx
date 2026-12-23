@@ -19,11 +19,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState, useEffect, useMemo, useCallback } from "react";
 import toast from "react-hot-toast";
-import { getAllOrders, updateOrderPayment, printOrderBill, getRestaurantProfile, settleOrders, reopenOrderBill } from "../../services/adminService.js";
+import { getAllOrders, getPaymentReviews, updateOrderPayment, printOrderBill, getRestaurantProfile, settleOrders, reopenOrderBill } from "../../services/adminService.js";
 import { getCashOut } from "../../services/inventoryService.js";
 import { PageHeader, Loader, EmptyState } from "./shared/index.js";
 import ErrorState from "./shared/ErrorState.jsx";
 import InvoiceDrawer, { StateBadge } from "./invoices/InvoiceDrawer.jsx";
+import PaymentReviewList from "./invoices/PaymentReviewList.jsx";
 import CollectModal from "./invoices/CollectModal.jsx";
 import DuesView from "./invoices/DuesView.jsx";
 import CloseDayView from "./invoices/CloseDayView.jsx";
@@ -38,6 +39,7 @@ import "./invoices/invoices.css";
 const TABS = [
   { key: "bills", label: N_("All invoices") },
   { key: "dues", label: N_("Customer dues") },
+  { key: "review", label: N_("Payment review") },
 ];
 const PERIODS = [
   { key: "today", label: N_("Today") },
@@ -75,6 +77,8 @@ export default function InvoicesPage() {
   const [error, setError] = useState(false);
   const [dues, setDues] = useState(null);           // every unpaid order (Customer dues)
   const [duesError, setDuesError] = useState(false);
+  const [reviews, setReviews] = useState(null);       // PhonePe payment review (any order, any date)
+  const [reviewsError, setReviewsError] = useState(false);
   const [today, setToday] = useState(null);         // today's orders (Close the day)
   const [todayError, setTodayError] = useState(false);
   const [profile, setProfile] = useState(null);
@@ -103,6 +107,10 @@ export default function InvoicesPage() {
       .then((r) => setDues((r.data?.orders || []).filter(isInvoice)))
       .catch(() => setDuesError(true));
   }, []);
+  const loadReviews = useCallback(() => {
+    setReviewsError(false);
+    getPaymentReviews().then((r) => setReviews(r.data?.orders || [])).catch(() => setReviewsError(true));
+  }, []);
   const loadToday = useCallback(() => {
     setTodayError(false);
     const { from, to } = periodRange("today");
@@ -125,7 +133,8 @@ export default function InvoicesPage() {
     getRestaurantProfile().then((r) => setProfile(r.data?.data || r.data || null)).catch(() => {});
     // The tab badge needs the dues count even before the tab is opened.
     loadDues();
-  }, [loadDues]);
+    loadReviews(); // its tab badge too
+  }, [loadDues, loadReviews]);
 
   // Apply a confirmed payment change to every list that holds this order.
   const patchEverywhere = (id, patch) => {
@@ -201,7 +210,7 @@ export default function InvoicesPage() {
     return map;
   }, [typed]);
 
-  const allOpen = [...(orders || []), ...(dues || []), ...(today || [])];
+  const allOpen = [...(orders || []), ...(dues || []), ...(today || []), ...(reviews || [])];
   const openBill = openId ? allOpen.find((o) => o._id === openId) || null : null;
   const restaurantName = profile?.restaurantName || "";
   const periodText = period === "custom"
@@ -218,6 +227,8 @@ export default function InvoicesPage() {
     ? `${tn(totals.count, "{n} invoice", "{n} invoices")} · ${periodText}`
     : tab === "dues"
       ? (dues === null ? t("Loading…") : `${tn(openDues.length, "{n} unpaid bill", "{n} unpaid bills")} · ${money(duesTotal)} ${t("to collect")}`)
+      : tab === "review"
+        ? (reviews === null ? t("Loading…") : tn(reviews.length, "{n} order needs a payment review", "{n} orders need a payment review"))
       : `${t("Close the day")} · ${fmtDate(new Date(), { weekday: "long", day: "numeric", month: "short" })}`;
 
   const rowActions = (o) => {
@@ -254,6 +265,7 @@ export default function InvoicesPage() {
           <button type="button" role="tab" key={tb.key} aria-selected={tab === tb.key} className={tab === tb.key ? "on" : ""} onClick={() => setTab(tb.key)}>
             {t(tb.label)}
             {tb.key === "dues" && dues?.length > 0 && <span className="inv-tabn">{fmtNum(dues.length)}</span>}
+            {tb.key === "review" && reviews?.length > 0 && <span className="inv-tabn">{fmtNum(reviews.length)}</span>}
           </button>
         ))}
       </div>
@@ -429,6 +441,10 @@ export default function InvoicesPage() {
         />
       )}
 
+      {tab === "review" && (
+        <PaymentReviewList orders={reviews} error={reviewsError} onRetry={loadReviews} onOpen={(o) => setOpenId(o._id)} />
+      )}
+
       {tab === "close" && (
         <CloseDayView
           orders={todayBills}
@@ -451,6 +467,7 @@ export default function InvoicesPage() {
           onPaymentChange={(id, data) => handlePaymentChange(id, data).catch(() => false)}
           onSettle={(o) => settle(o).catch(() => {})}
           onReopenBill={handleReopen}
+          onPaymentReload={() => { loadPeriod(); loadToday(); loadReviews(); loadDues(); }}
         />
       )}
       {collect && (

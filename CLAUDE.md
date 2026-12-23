@@ -186,6 +186,28 @@ confuse `payment.state` with the order's `paymentStatus`. The callback
 route has no JWT — it is authenticated solely by verifying `X-VERIFY`
 against the raw body with a constant-time compare; reject a mismatch.
 
+**1b. Standard Checkout V2 (opt-in, `PHONEPE_API_VERSION=V2`).** Same module,
+same contract. OAuth client credentials (`PHONEPE_CLIENT_ID/SECRET/VERSION`)
+replace the salt key; V1 stays the default. `POST /api/payments/phonepe/webhook`
+is authenticated by `Authorization: SHA256(PHONEPE_WEBHOOK_USERNAME:PASSWORD)`
+(constant-time) — and even then the body only says *which* order/refund
+changed: the outcome is re-read from PhonePe's status API and applied through
+`applyPhonePeResult` / `applyRefundState`. Unreachable PhonePe → 503 so it
+retries; the verification call is capped at 3 s (PhonePe wants a 2xx in 3–5 s). V2 polls PENDING attempts on PhonePe's UAT schedule (22 s, then 3/6/10/30/60 s), checks status identity (merchantOrderId, currency, amount) and only COMPLETED can ever promote an order. Reference + Render variables: `docs/phonepe-integration/PHONEPE_V2_PRODUCTION_DEPLOYMENT.md`; dashboard form: `PHONEPE_DASHBOARD_WEBHOOK_SETUP.md`.
+
+**Attempts, late/duplicate money and refunds.** Every gateway attempt is its own
+`PaymentAttempt` row (`Order.payment` just mirrors the latest), so a retry never
+hides an earlier attempt that still succeeds; a callback/webhook/tick matches
+ANY attempt id. Money that arrives for a CANCELLED order, a second time, or for
+the wrong amount is recorded (`Order.paymentRecon`, shown in Admin → Invoices →
+"Payment review") and **never** moves the order's status or reaches the kitchen.
+`services/paymentReconService.js` owns the back-off reconciliation tick, the
+Admin re-check and the refund workflow (admin-only, full amount, one live refund
+per payment — unique `activeKey`). Don't add a path that marks PAID or refunds
+without going through `applyPhonePeResult` / `requestRefund`. A V1 callback
+returns 5xx when WE fail (PhonePe retries); never 200 for an unrecorded payment.
+See `docs/phonepe-integration/PAYMENT_RECONCILIATION.md`.
+
 **2. UPI deep link (fallback, when PhonePe is off).**
 `RestaurantProfile.upiId` / `upiPayeeName` are admin-configurable
 (`Admin → Profile → Payment`), stored in the database (an admin changes

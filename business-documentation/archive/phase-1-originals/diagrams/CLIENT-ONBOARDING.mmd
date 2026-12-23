@@ -1,0 +1,15 @@
+%% eZentix Labs LLP — Zen OS client onboarding (EZL-BOD-01 §4.1)
+flowchart LR
+    A["Agreement signed and advance paid"] --> B["Collect client data: legal name, GSTIN, logo, menu, tables, staff list"]
+    B --> C["Provision deployment: database, backend, frontends, domain"]
+    C --> D["Configure admin profile: GST, service charge, payment mode, UPI"]
+    D --> E["Load menu and tables, generate QR codes"]
+    E --> F["Create employee accounts"]
+    F --> G{"Online payments wanted?"}
+    G -- "Yes" --> G1["Client applies for PhonePe PG and completes KYC"]
+    G1 --> G2["UAT with sandbox credentials, then production keys"]
+    G2 --> H
+    G -- "No" --> H["Install print service on client PC and register printer key"]
+    H --> I["Staff training and dry run"]
+    I --> J["Go-live with on-site or remote support"]
+    J --> K["Hypercare period, then handover to support"]

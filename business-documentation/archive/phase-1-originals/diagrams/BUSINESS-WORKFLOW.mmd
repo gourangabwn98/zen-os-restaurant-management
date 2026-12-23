@@ -1,0 +1,37 @@
+%% eZentix Labs LLP — End-to-end business workflow (EZL-BOD-01 §2)
+flowchart TD
+    A["1. Lead generation"] --> B["2. Marketing nurture"]
+    B --> C["3. Pre-sales qualification"]
+    C --> D{"Qualified lead?"}
+    D -- "No" --> B
+    D -- "Yes" --> E["4. Requirement collection"]
+    E --> F["5. Technical feasibility"]
+    F --> G{"Feasible within product or budget?"}
+    G -- "No" --> G1["Decline or propose alternative"]
+    G1 --> B
+    G -- "Yes" --> H["6. Solution proposal"]
+    H --> I["7. Pricing and quotation"]
+    I --> J{"Discount beyond limit?"}
+    J -- "Yes" --> J1["Partner approval"]
+    J1 --> K
+    J -- "No" --> K{"Client accepts?"}
+    K -- "Revise" --> H
+    K -- "Lost" --> K1["Record loss reason"]
+    K -- "Yes" --> L["8. Agreement and advance payment"]
+    L --> M["9. Project assignment and kickoff"]
+    M --> N["10. Development and configuration"]
+    N --> O["11. QA and testing"]
+    O --> P{"Tests and acceptance criteria pass?"}
+    P -- "No" --> N
+    P -- "Yes" --> Q["12. Customer demonstration and UAT"]
+    Q --> R{"Client sign-off?"}
+    R -- "Changes requested" --> R1{"In agreed scope?"}
+    R1 -- "Yes" --> N
+    R1 -- "No" --> R2["Change request and re-quote"]
+    R2 --> I
+    R -- "Accepted" --> S["13. Production deployment and go-live"]
+    S --> T["14. Final payment and handover"]
+    T --> U["15. Support and maintenance"]
+    U --> V{"New need or renewal?"}
+    V -- "Enhancement" --> E
+    V -- "Renewal" --> I

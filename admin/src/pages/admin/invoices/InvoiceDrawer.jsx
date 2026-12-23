@@ -8,13 +8,24 @@ import Badge from "../shared/Badge.jsx";
 import { t, tn, N_, fmtNum, fmtDate, fmtTime, localName } from "../../../i18n/core.js";
 import { ORDER_STATUS_LABEL } from "../shared/statusLabels.js";
 import SplitPayButton from "../shared/SplitPay.jsx";
+import PaymentReviewPanel from "./PaymentReviewPanel.jsx";
 import { SPLIT, paymentLabel } from "../../../utils/payment.js";
 import { billState, isSettled, needsSettle, custName, custPhone, money, lineTotal, daysOld, billText, waLink, tableLabel, printPdf } from "./model.js";
 
 const STATUS_LABEL = ORDER_STATUS_LABEL; // shared floor words (DSH-04)
 const STATE_DOT = { COMPLETED: "var(--ready)", CANCELLED: "var(--stop)", DELIVERED: "var(--ready)" };
 
+// Open PhonePe payment review (late / duplicate / wrong-amount payment) — see PaymentReviewPanel.
+export const needsPaymentReview = (o) => ["OPEN", "REFUND_REQUESTED"].includes(o?.paymentRecon?.status);
+
 export function StateBadge({ o }) {
+  if (needsPaymentReview(o)) {
+    return (<>{StateBadgeBase({ o })}{" "}<Badge label={N_("Payment review")} kind="stop" dot={false} /></>);
+  }
+  return StateBadgeBase({ o });
+}
+
+function StateBadgeBase({ o }) {
   const st = billState(o);
   if (st === "paid" && !isSettled(o)) return <Badge label={N_("Paid · bill open")} kind="live" />;
   if (st === "paid") return <Badge label={o.paymentMethod === SPLIT ? N_("Settled · Cash + Online") : o.paymentMethod === "Online" ? N_("Settled · Online") : N_("Settled · Cash")} kind="ready" />;
@@ -54,7 +65,7 @@ function PrintableBill({ o, restaurantName }) {
   );
 }
 
-export default function InvoiceDrawer({ o, restaurantName, busy, onClose, onCollect, onPrint, onPaymentChange, onSettle, onReopenBill }) {
+export default function InvoiceDrawer({ o, restaurantName, busy, onClose, onCollect, onPrint, onPaymentChange, onSettle, onReopenBill, onPaymentReload }) {
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -149,6 +160,10 @@ export default function InvoiceDrawer({ o, restaurantName, busy, onClose, onColl
             </div>
           )}
         </div>
+
+        {(o.payment?.provider === "PHONEPE" || o.paymentRecon?.reason) && (
+          <PaymentReviewPanel o={o} onReload={onPaymentReload} />
+        )}
 
         {(history.length > 0 || o.cancelReason) && (
           <div>

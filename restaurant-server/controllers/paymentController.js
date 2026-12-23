@@ -1,33 +1,40 @@
 // controllers/paymentController.js
 // ─────────────────────────────────────────────────────────────────────────────
-// Thin HTTP layer over services/paymentService.js. All the checksum / gateway /
-// idempotency logic lives there.
+// Thin HTTP layer over services/paymentService.js (gateway, attempts, atomic
+// apply) and services/paymentReconService.js (refunds, review). All checksum /
+// gateway / idempotency logic lives there.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
   isPhonePeConfigured, initiatePhonePePayment, fetchPhonePeStatus,
   applyPhonePeResult, decodeCallback, verifyCallbackSignature, isFinalAttemptState,
+  phonePeApiVersion, verifyWebhookAuth, parseWebhookEvent, configuredMerchantId,
+  findOrderByAttemptId,
 } from "../services/paymentService.js";
+import { handleRefundNotification, handleRefundNotificationByAttempt } from "../services/paymentReconService.js";
 import { assertCanViewOrder } from "../services/orderService.js";
 import { afterPaymentApplied } from "../services/payFirstService.js";
 import { emitPaymentStatusChanged, emitPayFirstPromoted } from "../sockets/socket.js";
 
-// After a verified result was applied: a paid pay-first order now reaches
-// staff (order:new); otherwise just the usual payment-changed event.
+// After a verified result was applied: tell the screens, and — whether or not THIS
+// call changed anything — promote a paid pay-first order (idempotent). The second
+// part matters for retries: if the first delivery applied the payment and then
+// failed before promoting, the redelivery (changed = false) still finishes the job.
 const settle = async (req, updated, changed) => {
-  if (!changed || !updated) return updated;
-  emitPaymentStatusChanged(req.tenantKey, updated);
+  if (!updated) return updated;
+  if (changed) emitPaymentStatusChanged(req.tenantKey, updated);
   const { order, promoted } = await afterPaymentApplied({ models: req.models, order: updated });
   if (promoted) emitPayFirstPromoted(req.tenantKey, order);
   return order || updated;
 };
 
+export const WEBHOOK_VERIFY_TIMEOUT_MS = 3000;
 const clientBase = () => (process.env.CLIENT_URL || "").replace(/\/+$/, "");
 
 // Public base URL of THIS backend — used to build the PhonePe callback URL.
 // Prefer an explicit env var; fall back to the incoming request's own host
 // (correct on Render/most PaaS, where the proxy sets Host + x-forwarded-proto).
-const apiBase = (req) => {
+export const apiBase = (req) => {
   const env = (process.env.PUBLIC_API_URL || "").replace(/\/+$/, "");
   if (env) return env;
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
@@ -60,7 +67,7 @@ export const initiatePhonePe = async (req, res) => {
     const redirectUrl = `${clientBase()}/order/${order._id}?payment=phonepe`;
     const callbackUrl = `${apiBase(req)}/api/payments/phonepe/callback`;
 
-    const { redirectUrl: payUrl } = await initiatePhonePePayment({ order, redirectUrl, callbackUrl });
+    const { redirectUrl: payUrl } = await initiatePhonePePayment({ order, redirectUrl, callbackUrl, models: req.models });
     res.json({ redirectUrl: payUrl });
   } catch (err) {
     res.status(err.statusCode || 500).json({ message: err.message });
@@ -109,10 +116,16 @@ export const phonePeOrderStatus = async (req, res) => {
   }
 };
 
-// ── POST /api/payments/phonepe/callback   (PhonePe server-to-server) ───────
+// ── POST /api/payments/phonepe/callback   (PhonePe server-to-server, V1) ────
 // No JWT — authenticated by the X-VERIFY checksum on the body.
+//   400  bad signature / malformed body            — PhonePe's request is wrong, don't retry
+//   200  handled, duplicate, or an id we don't know — nothing to retry
+//   5xx  OUR failure (DB down, status check failed) — PhonePe retries; safe, because
+//        every write below is an atomic conditional update (a redelivery is a no-op
+//        if the first one already landed, and finishes the job if it didn't).
 export const phonePeCallback = async (req, res) => {
   try {
+    if (!req.models) return res.status(503).json({ message: "Restaurant database unavailable" });
     const signature = req.get("X-VERIFY");
     const b64 = req.body?.response;
     if (!b64 || !verifyCallbackSignature(b64, signature)) {
@@ -123,27 +136,115 @@ export const phonePeCallback = async (req, res) => {
     if (!decoded?.merchantTransactionId) {
       return res.status(400).json({ message: "Malformed callback" });
     }
+    const myMid = configuredMerchantId();
+    if (decoded.merchantId && myMid && decoded.merchantId !== myMid) {
+      console.warn("[phonepe-callback] ignored: merchant id does not match this account");
+      return res.status(200).json({ ok: true });
+    }
 
-    const { Order } = req.models;
-    const order = await Order.findOne({
-      "payment.merchantTransactionId": decoded.merchantTransactionId,
-    });
-    // Unknown txn — ack anyway so PhonePe doesn't keep retrying.
-    if (!order) return res.status(200).json({ ok: true });
+    // A refund's callback carries the REFUND transaction id — verify it with PhonePe.
+    const refund = await req.models.PaymentRefund?.findOne({ merchantRefundId: decoded.merchantTransactionId });
+    if (refund) {
+      await handleRefundNotification({ models: req.models, merchantRefundId: refund.merchantRefundId, originalAttemptId: refund.attemptId });
+      return res.status(200).json({ ok: true });
+    }
 
+    const order = await findOrderByAttemptId(req.models, decoded.merchantTransactionId);
+    // Unknown id — nothing we can do, and retrying won't change that: ack.
+    if (!order) {
+      console.warn(`[phonepe-callback] no order for ${decoded.merchantTransactionId}`);
+      return res.status(200).json({ ok: true });
+    }
+
+    // V1: the checksum-verified callback IS the proof (same contract as before);
+    // the amount is still checked inside applyPhonePeResult.
     const { order: updated, changed } = await applyPhonePeResult({
-      models: req.models,
-      orderId: order._id,
-      merchantTransactionId: decoded.merchantTransactionId,
-      result: decoded,
+      models: req.models, orderId: order._id,
+      merchantTransactionId: decoded.merchantTransactionId, result: decoded,
     });
     await settle(req, updated, changed);
 
     res.status(200).json({ ok: true });
   } catch (err) {
-    // Always 200 so PhonePe doesn't hammer retries against our own bug; the
-    // customer poll / an admin re-check will still reconcile the order.
-    console.error("phonePeCallback error:", err);
-    res.status(200).json({ ok: false });
+    // OUR failure → 5xx so PhonePe redelivers. Never 200 for a payment we failed to record.
+    console.error("phonePeCallback error:", err.message);
+    res.status(500).json({ message: "Temporary error, please retry" });
+  }
+};
+
+// ── POST /api/payments/phonepe/webhook   (PhonePe Standard Checkout V2) ─────
+// Server-to-server, no JWT. Authenticated by `Authorization: SHA256(user:pass)`
+// (PHONEPE_WEBHOOK_USERNAME / _PASSWORD). Even an authenticated body is NOT
+// trusted for the outcome: it only says WHICH order/refund changed. The outcome
+// is re-read from PhonePe's status API, then applied atomically + idempotently.
+//   401 bad/missing auth · 400 malformed · 200 handled / ignored / unknown id
+//   5xx when PhonePe could not be reached or we failed (PhonePe redelivers; idempotent)
+export const phonePeWebhook = async (req, res) => {
+  const log = (msg) => console.log(`[phonepe-webhook] ${msg}`);
+  try {
+    if (phonePeApiVersion() !== "V2" || !isPhonePeConfigured()) {
+      return res.status(503).json({ message: "Webhook not enabled" });
+    }
+    if (!verifyWebhookAuth(req.get("Authorization"))) {
+      log("rejected: authentication failed");
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const evt = parseWebhookEvent(req.body);
+    if (evt.kind === "INVALID") {
+      log(`rejected: invalid payload (${evt.reason})`);
+      return res.status(400).json({ message: "Invalid webhook payload" });
+    }
+    if (evt.kind === "IGNORED") {
+      log(`ignored event ${String(evt.event).slice(0, 60)}`);
+      return res.status(200).json({ ok: true, ignored: true });
+    }
+    const myMid = configuredMerchantId();
+    if (evt.merchantId && myMid && evt.merchantId !== myMid) {
+      log(`ignored ${evt.event}: merchant id does not match this account`);
+      return res.status(200).json({ ok: true, ignored: true });
+    }
+
+    if (evt.kind === "REFUND" && !evt.merchantRefundId) {
+      const out = await handleRefundNotificationByAttempt({ models: req.models, originalAttemptId: evt.originalMerchantOrderId });
+      log(`refund event for ${evt.originalMerchantOrderId}: ${out.checked} open refund(s) re-checked${out.changed ? ", updated" : ""}`);
+      return res.status(200).json({ ok: true });
+    }
+    if (evt.kind === "REFUND") {
+      const out = await handleRefundNotification({
+        models: req.models, merchantRefundId: evt.merchantRefundId,
+        originalAttemptId: evt.originalMerchantOrderId, amountHint: evt.amount,
+      });
+      log(`refund ${evt.merchantRefundId} → ${out.refund?.state || "unknown order"}${out.changed ? "" : " (no change)"}`);
+      return res.status(200).json({ ok: true });
+    }
+
+    // ORDER event — any attempt of any order (not only the latest).
+    const order = await findOrderByAttemptId(req.models, evt.merchantOrderId);
+    if (!order) {
+      log(`${evt.event}: no order for ${evt.merchantOrderId}`);
+      return res.status(200).json({ ok: true });
+    }
+    const row = await req.models.PaymentAttempt?.findOne({ merchantTransactionId: evt.merchantOrderId });
+    const knownState = row?.state ?? (order.payment?.merchantTransactionId === evt.merchantOrderId ? order.payment?.state : "");
+    if (isFinalAttemptState(knownState)) {
+      // Duplicate delivery — but still finish promotion if a previous delivery stopped half-way.
+      await settle(req, order, false);
+      log(`${evt.event}: ${evt.merchantOrderId} already final (${knownState}) — duplicate`);
+      return res.status(200).json({ ok: true });
+    }
+
+    // PhonePe wants a 2xx within 3–5 s: bound the verification call so a slow PhonePe makes us answer
+    // 503 (PhonePe redelivers; everything below is idempotent) instead of timing PhonePe out.
+    const result = await fetchPhonePeStatus({ order, merchantTransactionId: evt.merchantOrderId, timeoutMs: WEBHOOK_VERIFY_TIMEOUT_MS });
+    const { order: updated, changed, mismatch } = await applyPhonePeResult({
+      models: req.models, orderId: order._id, merchantTransactionId: evt.merchantOrderId, result,
+    });
+    await settle(req, updated, changed);
+    log(`${evt.event}: ${evt.merchantOrderId} verified ${result.state}${mismatch ? " AMOUNT_MISMATCH" : ""}${changed ? " applied" : " no change"}`);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("[phonepe-webhook] processing failed:", err.statusCode || "", err.message);
+    return res.status(err.statusCode === 502 ? 503 : 500).json({ message: "Temporary error, retry" });
   }
 };
