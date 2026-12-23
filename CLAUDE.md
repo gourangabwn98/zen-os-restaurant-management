@@ -208,6 +208,18 @@ without going through `applyPhonePeResult` / `requestRefund`. A V1 callback
 returns 5xx when WE fail (PhonePe retries); never 200 for an unrecorded payment.
 See `docs/phonepe-integration/PAYMENT_RECONCILIATION.md`.
 
+**Payment mode (`RestaurantProfile.paymentMode`, `utils/paymentMode.js`).** `CASH` (the
+default when unset/unknown) | `ONLINE` | `BOTH`. `paymentOptions()` is the single
+source for what a customer may do; the profile API, `placeOrderTx` and
+`POST /payments/phonepe/initiate` all use it, re-reading the mode from the database
+every time. **Online without a configured PhonePe is UNAVAILABLE — never silently
+cash:** ONLINE → customer orders get 503 `PAYMENT_ONLINE_UNAVAILABLE`; BOTH → cash
+only. Admin can't save ONLINE while PhonePe is unconfigured (409 + the missing env
+variable names; `phonePeConfigStatus()`, shown only to admin/manager). The canonical
+customer/admin payment state is derived, never stored: `utils/paymentDisplayState.js`
+(`displayState`, `canRetry`). Retrying = a new attempt on the SAME order, only after a
+failure, or after a pending attempt is >2 min old and PhonePe still doesn't say paid.
+
 **2. UPI deep link (fallback, when PhonePe is off).**
 `RestaurantProfile.upiId` / `upiPayeeName` are admin-configurable
 (`Admin → Profile → Payment`), stored in the database (an admin changes

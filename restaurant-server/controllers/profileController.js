@@ -1,8 +1,8 @@
 // controllers/profileController.js
 import cloudinary  from "../config/cloudinary.js";
 import streamifier from "streamifier";
-import { isPhonePeConfigured } from "../services/paymentService.js";
-import { PAYMENT_MODES, effectivePaymentMode } from "../utils/paymentMode.js";
+import { isPhonePeConfigured, phonePeConfigStatus } from "../services/paymentService.js";
+import { PAYMENT_MODES, effectivePaymentMode, paymentOptions } from "../utils/paymentMode.js";
 import { deliveryPaymentOptions } from "../utils/delivery.js";
 import { effectiveServices } from "../utils/serviceToggles.js";
 import { emitMenuUpdated } from "../sockets/socket.js";
@@ -17,20 +17,36 @@ const uploadToCloudinary = (buffer, folder = "restaurant", size = 400) =>
     streamifier.createReadStream(buffer).pipe(stream);
   });
 
+// Public payment fields (customer app) — derived from the saved mode + the live
+// gateway config on every read, so a customer always sees the latest rules.
+export const paymentView = (profile) => {
+  const phonePeEnabled = isPhonePeConfigured();
+  const opt = paymentOptions({ mode: profile?.paymentMode, phonePeEnabled });
+  return {
+    phonePeEnabled,
+    paymentMode: opt.mode,
+    // Kept for older clients: the configured mode (no longer rewritten to CASH).
+    effectivePaymentMode: effectivePaymentMode(profile?.paymentMode),
+    paymentOptions: opt,
+  };
+};
+
 export const getRestaurantProfile = async (req, res) => {
   try {
     const { RestaurantProfile } = req.models;
     const profile = await RestaurantProfile.findOne();
     if (!profile) return res.status(404).json({ message: "Profile not found" });
     const phonePeEnabled = isPhonePeConfigured();
+    const isAdminish = ["admin", "manager"].includes(req.user?.role);
+    res.set("Cache-Control", "no-store");
     res.json({
       data: {
         ...profile.toObject(),
-        phonePeEnabled,
-        // What customers actually get (ONLINE without PhonePe falls back to CASH).
-        effectivePaymentMode: effectivePaymentMode(profile.paymentMode, phonePeEnabled),
+        ...paymentView(profile),
         // Home delivery's own methods (COD default) — the cart shows only these.
         deliveryPayment: deliveryPaymentOptions({ profile, phonePeEnabled }),
+        // Which env variables are missing — admins only (names, never values).
+        ...(isAdminish ? { phonePeStatus: phonePeConfigStatus() } : {}),
       },
     });
   } catch (err) { res.status(500).json({ message: err.message }); }
@@ -49,7 +65,11 @@ export const updateRestaurantProfile = async (req, res) => {
       }
       // Pay-first needs a gateway that confirms payments automatically.
       if (req.body.paymentMode === "ONLINE" && !isPhonePeConfigured()) {
-        return res.status(400).json({ message: "\"Online only\" needs the PhonePe gateway configured on the server — set it up first, or choose Cash or Both" });
+        return res.status(409).json({
+          code: "PHONEPE_NOT_CONFIGURED",
+          message: "\"Online only\" needs PhonePe configured on the server — customers could not order. Fix the PhonePe settings first, or choose Cash or Both.",
+          problems: phonePeConfigStatus().problems,
+        });
       }
     }
     if (req.body.editWindowMinutes !== undefined) {
@@ -94,7 +114,11 @@ export const updateRestaurantProfile = async (req, res) => {
     // Open customer apps re-read the profile + menu (SET-01: a switched-off
     // service disappears without a reload). The event carries no data.
     if (req.body.services !== undefined) emitMenuUpdated(req.tenantKey);
-    res.json({ success: true, data: profile });
+    const warnings = [];
+    if (profile.paymentMode === "BOTH" && !isPhonePeConfigured()) {
+      warnings.push("PhonePe is not configured, so customers will only see Cash until it is set up.");
+    }
+    res.json({ success: true, data: { ...profile.toObject(), ...paymentView(profile), phonePeStatus: phonePeConfigStatus() }, warnings });
   } catch (err) { res.status(400).json({ message: err.message }); }
 };
 

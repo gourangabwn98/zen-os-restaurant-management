@@ -95,13 +95,14 @@ const AT_TABLE = { latitude: 22.5727, longitude: 88.3640 }; // ~15 m away
 const place = (models, extra, user = CUSTOMER_USER) => placeOrderTx({ req: { models, db: {}, user }, body: body(extra) });
 
 // ── paymentMode util ─────────────────────────────────────────────────────────
-await test("effective mode: ONLINE without PhonePe falls back to CASH; unknown → BOTH", () => {
-  assert.equal(effectivePaymentMode("ONLINE", false), "CASH");
-  assert.equal(effectivePaymentMode("ONLINE", true), "ONLINE");
-  assert.equal(effectivePaymentMode("CASH", true), "CASH");
-  assert.equal(effectivePaymentMode(undefined, true), "BOTH");
-  assert.equal(effectivePaymentMode("nonsense", false), "BOTH");
-  assert.deepEqual(allowedPaymentMethods("BOTH"), ["Cash", "Online"]);
+await test("mode: unknown/missing → CASH (never silently online); ONLINE is NOT rewritten to CASH", () => {
+  assert.equal(effectivePaymentMode(undefined), "CASH");
+  assert.equal(effectivePaymentMode("nonsense"), "CASH");
+  assert.equal(effectivePaymentMode("ONLINE"), "ONLINE");
+  assert.deepEqual(allowedPaymentMethods("BOTH", true), ["Cash", "Online"]);
+  assert.deepEqual(allowedPaymentMethods("BOTH", false), ["Cash"], "no PhonePe → online unavailable");
+  assert.deepEqual(allowedPaymentMethods("ONLINE", false), [], "ONLINE without PhonePe offers nothing");
+  assert.deepEqual(allowedPaymentMethods("CASH", true), ["Cash"]);
 });
 
 await test("resolve method: disallowed choice → 400; missing → the only allowed one", () => {
@@ -173,18 +174,27 @@ await test("pay-first dine-in is still location-gated (production rule unchanged
   );
 });
 
-await test("BOTH mode: Online + PhonePe is pay-first; Online without PhonePe keeps the old UPI flow", async () => {
+await test("BOTH mode: Online + PhonePe is pay-first; without PhonePe Online is refused (503), Cash works", async () => {
   const { models } = makeWorld({ profile: { paymentMode: "BOTH" } });
   phonePe(true);
   assert.equal((await place(models, { paymentMethod: "Online" })).order.status, "AWAITING_PAYMENT");
   phonePe(false);
-  assert.equal((await place(models, { paymentMethod: "Online" })).order.status, "PENDING_CONFIRMATION");
+  await assert.rejects(place(models, { paymentMethod: "Online" }), (e) => e.statusCode === 503 && e.code === "PAYMENT_ONLINE_UNAVAILABLE");
   assert.equal((await place(models, { paymentMethod: "Cash" })).order.status, "PENDING_CONFIRMATION");
 });
 
-await test("ONLINE mode but PhonePe removed from the server: customers can still order with cash", async () => {
+await test("ONLINE mode but PhonePe missing: NO silent cash fallback — every customer order is refused (503)", async () => {
   phonePe(false);
   const { models } = makeWorld({ profile: { paymentMode: "ONLINE" } });
+  await assert.rejects(place(models, { paymentMethod: "Cash" }), (e) => e.statusCode === 503);
+  await assert.rejects(place(models, { paymentMethod: "Online" }), (e) => e.statusCode === 503);
+  await assert.rejects(place(models, {}), (e) => e.statusCode === 503);
+});
+
+await test("no payment mode saved → CASH: online refused, cash works", async () => {
+  phonePe(true);
+  const { models } = makeWorld({ profile: {} });
+  await assert.rejects(place(models, { paymentMethod: "Online" }), (e) => e.statusCode === 400);
   assert.equal((await place(models, { paymentMethod: "Cash" })).order.status, "PENDING_CONFIRMATION");
 });
 

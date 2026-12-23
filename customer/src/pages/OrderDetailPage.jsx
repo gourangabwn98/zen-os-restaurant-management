@@ -27,6 +27,35 @@ function KitchenCountdown({ at }) {
   return <>Starts preparing in <b style={{ fontVariantNumeric: "tabular-nums" }}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</b></>;
 }
 
+/** What the customer sees about an online payment. Driven ONLY by what the server reports. */
+function PaymentOutcome({ info, verifying, order }) {
+  const st = info?.displayState;
+  const box = (tone, children) => (
+    <div role="status" aria-live="polite" className="notice" style={{ marginTop: 12, ...(tone === "ok" ? { borderColor: "var(--green, #2e9e5b)" } : {}) }}>{children}</div>
+  );
+  if (verifying && st !== "PAID") {
+    return box("wait", <><b>Verifying your payment with PhonePe…</b><br />Please don&rsquo;t close this page or pay again — this takes a few seconds.</>);
+  }
+  if (!st || order.paymentMethod !== "Online") return null;
+  if (st === "PAID") {
+    return box("ok", <>
+      <b>✅ Order Placed Successfully</b><br />
+      Order <b>{info.orderNumber || order.orderId}</b>{info.paymentReference ? <> · Payment reference <b style={{ wordBreak: "break-all" }}>{info.paymentReference}</b></> : null}<br />
+      Payment of ₹{info.total ?? order.total} received. You can follow your order&rsquo;s progress below.
+    </>);
+  }
+  if (st === "PENDING" && info.paymentState === "PENDING") {
+    return box("wait", <><b>Payment is still being confirmed.</b><br />If you completed it in PhonePe, this page updates by itself. Your order is not sent to the restaurant until the payment is confirmed.</>);
+  }
+  if (st === "FAILED") return box("bad", <><b>Payment didn&rsquo;t go through.</b> You haven&rsquo;t been charged for this order — you can try again below.</>);
+  if (st === "EXPIRED") return box("bad", <><b>The time to pay ran out</b>, so this order was cancelled. Nothing was sent to the restaurant — please place the order again.</>);
+  if (st === "CANCELLED") return box("bad", <><b>This order was cancelled.</b> It is not paid.</>);
+  if (["LATE_PAYMENT", "DUPLICATE_PAYMENT", "AMOUNT_MISMATCH", "REFUND_PENDING", "REFUNDED"].includes(st)) {
+    return box("bad", <><b>{st === "REFUNDED" ? "Your payment was refunded." : st === "REFUND_PENDING" ? "A refund is in progress." : "We need to check your payment."}</b> Please show this screen to a staff member.</>);
+  }
+  return null;
+}
+
 /** "Pay within 12:34" — counts down to a pay-first order's deadline. */
 function PayDeadline({ deadline }) {
   const [now, setNow] = useState(() => Date.now());
@@ -82,43 +111,38 @@ export default function OrderDetailPage() {
 
   // ── Returned from PhonePe's hosted page (?payment=phonepe) ──────────────
   // The redirect landing is NOT proof of payment — the backend does its own
-  // checksum-signed status check. We just poll it for a few seconds so the
-  // page reflects the outcome without waiting for the socket / 15s poll.
+  // authenticated status check against PhonePe; we only ASK it, and show what
+  // it says. payInfo.displayState (server: utils/paymentDisplayState.js):
+  // PENDING keeps polling, PAID / FAILED / EXPIRED ... stop. A success screen
+  // is only ever shown for a server-reported PAID.
+  const [payInfo, setPayInfo] = useState(null);
+  const [verifying, setVerifying] = useState(false);
+  const returned = Boolean(new URLSearchParams(search).get("payment"));
+  const refreshPayInfo = useCallback(async () => {
+    try { const { data } = await getPhonePePaymentStatus(id); setPayInfo(data); return data; }
+    catch { return null; }
+  }, [id]);
   useEffect(() => {
-    if (!new URLSearchParams(search).get("payment")) return;
-    let stopped = false;
-    let tries = 0;
+    if (!returned) return;
+    let stopped = false; let tries = 0; setVerifying(true);
+    const MAX_TRIES = 40; // ~2 min at 3 s; the server keeps reconciling after that
     const tick = async () => {
       tries += 1;
-      try {
-        const { data } = await getPhonePePaymentStatus(id);
-        if (data?.paymentStatus === "PAID") {
-          if (!stopped) {
-            // A pay-first order is promoted server-side on the verified payment.
-            toast.success(data?.status && data.status !== "AWAITING_PAYMENT"
-              ? "Payment received — your order has been sent to the restaurant!"
-              : "Payment received — thank you!");
-            load();
-          }
-          return;
-        }
-        if (data?.paymentState === "FAILED") {
-          if (!stopped) { toast.error("Payment didn't go through — you can try again or pay cash."); load(); }
-          return;
-        }
-        // Backend paymentService AMOUNT_MISMATCH: PhonePe reported a different
-        // amount than this bill — not marked paid; staff must check it.
-        if (data?.paymentState === "AMOUNT_MISMATCH") {
-          if (!stopped) { toast.error("We couldn't confirm your payment amount — please show this screen to a staff member."); load(); }
-          return;
-        }
-      } catch { /* transient — keep trying */ }
-      if (!stopped && tries < 6) setTimeout(tick, 2500);
-      else if (!stopped) load();
+      const data = await refreshPayInfo();
+      const st = data?.displayState;
+      const settled = st && !["PENDING", "AWAITING_PAYMENT"].includes(st);
+      if (stopped) return;
+      if (settled || tries >= MAX_TRIES) { setVerifying(false); load(); return; }
+      setTimeout(tick, 3000);
     };
     tick();
     return () => { stopped = true; };
-  }, [search, id, load]);
+  }, [returned, id, load, refreshPayInfo]);
+  // Not returning from PhonePe: still learn canRetry / the canonical state once.
+  useEffect(() => {
+    if (returned || !order || order.paymentMethod !== "Online" || order.paymentStatus === "PAID") return;
+    refreshPayInfo();
+  }, [returned, order?._id, order?.paymentStatus, refreshPayInfo]);
 
   const startPhonePe = async () => {
     setPayBusy(true);
@@ -220,6 +244,8 @@ export default function OrderDetailPage() {
           <div className="price lg">₹{order.total}</div>
         </div>
 
+        <PaymentOutcome info={payInfo} verifying={verifying} order={order} />
+
         {order.status === "AWAITING_PAYMENT" && (
           <div className="notice" role="status" style={{ marginTop: 12 }}>
             <b>Your order hasn&rsquo;t been sent yet.</b> Pay online to send it to the restaurant.
@@ -238,9 +264,14 @@ export default function OrderDetailPage() {
         {order.paymentMethod === "Online" && order.paymentStatus !== "PAID" && order.status !== "CANCELLED" && (
           <>
             {profile?.phonePeEnabled ? (
-              <Button style={{ marginTop: 14 }} onClick={startPhonePe} disabled={payBusy}>
-                {payBusy ? "Starting…" : order.status === "AWAITING_PAYMENT" ? `Pay ₹${order.total} & send order` : `Pay ₹${order.total} with PhonePe`}
-              </Button>
+              <>
+                <Button style={{ marginTop: 14 }} onClick={startPhonePe} disabled={payBusy || verifying || payInfo?.canRetry === false}>
+                  {payBusy ? "Starting…" : verifying ? "Verifying payment…" : payInfo?.displayState === "FAILED" ? `Try again · ₹${order.total}` : order.status === "AWAITING_PAYMENT" ? `Pay ₹${order.total} & send order` : `Pay ₹${order.total} with PhonePe`}
+                </Button>
+                {payInfo?.canRetry === false && payInfo?.displayState === "PENDING" && (
+                  <p className="muted small" style={{ marginTop: 8 }}>Your last payment is still being confirmed — if you already paid, please wait a moment. You can retry shortly if it doesn't go through.</p>
+                )}
+              </>
             ) : upiLink ? (
               <a href={upiLink} className="btn btn-primary" style={{ marginTop: 14 }}>📲 Pay ₹{order.total} via UPI</a>
             ) : (

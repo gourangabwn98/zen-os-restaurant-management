@@ -14,6 +14,7 @@
 // (a CANCELLED order stays CANCELLED, nothing is ever sent to the kitchen).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { paymentDisplayState } from "../utils/paymentDisplayState.js";
 import crypto from "node:crypto";
 import {
   isPhonePeConfigured, fetchPhonePeStatus, applyPhonePeResult, flagRecon,
@@ -370,6 +371,9 @@ export const getOrderPaymentDetail = async ({ models, orderId }) => {
   });
   return {
     order: slim(order), attempts: rows,
+    // Canonical state (utils/paymentDisplayState.js) + what the last reconciliation saw.
+    displayState: paymentDisplayState(order, refunds),
+    lastReconciledAt: attempts.reduce((m, a) => (a.lastCheckedAt && (!m || a.lastCheckedAt > m) ? a.lastCheckedAt : m), null),
     expected: Math.round(Number(order.total) * 100),
     refunds: refunds.map((r) => ({
       merchantRefundId: r.merchantRefundId, attemptId: r.attemptId, amount: r.amount, state: r.state,

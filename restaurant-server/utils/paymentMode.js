@@ -10,14 +10,13 @@
 //            staff after a checksum-verified PhonePe success.
 //   BOTH   — the customer picks; picking Online is the same pay-first flow.
 //
-// Pay-first needs the PhonePe gateway: a UPI deep link can't be verified
-// automatically, so without PhonePe "ONLINE" falls back to CASH (and the
-// admin can't select it — profileController rejects it), while "BOTH" keeps
-// the older UPI flow (order placed, staff verify the payment by hand).
+// Pay-first needs the PhonePe gateway. Without it online payment is simply
+// UNAVAILABLE — never silently turned into cash: ONLINE → orders refused (503),
+// BOTH → cash only. A missing/unknown saved mode means CASH.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PAYMENT_MODES = ["CASH", "ONLINE", "BOTH"];
-export const DEFAULT_PAYMENT_MODE = "BOTH";
+export const DEFAULT_PAYMENT_MODE = "CASH";
 
 // Payment method values on Order.paymentMethod (genuinely mixed-case).
 // What a customer may choose, and what a staff order is placed with.
@@ -60,37 +59,59 @@ export const paymentMethodLabel = (order, rupee = "₹") => {
 /** Unpaid pay-first orders are cancelled after this long. */
 export const PAY_FIRST_WINDOW_MS = 15 * 60 * 1000;
 
-/** The mode actually in force, given whether PhonePe is configured. */
-export const effectivePaymentMode = (mode, phonePeEnabled) => {
-  const m = PAYMENT_MODES.includes(mode) ? mode : DEFAULT_PAYMENT_MODE;
-  if (m === "ONLINE" && !phonePeEnabled) return "CASH";
-  return m;
+/**
+ * The restaurant's configured mode, normalised. Unknown / missing → CASH (the
+ * backward-compatible default: online is never switched on silently).
+ * ONLINE is NOT rewritten to CASH when PhonePe is off any more — that
+ * silently sent online-only restaurants' customers to cash. See paymentOptions.
+ */
+export const effectivePaymentMode = (mode) => (PAYMENT_MODES.includes(mode) ? mode : DEFAULT_PAYMENT_MODE);
+
+/**
+ * What a customer may do right now, from the saved mode + whether the PhonePe
+ * gateway is configured. Single source for the profile API, order creation and
+ * payment initiation.
+ *   methods           — payment methods offered ([] = checkout unavailable)
+ *   onlineAvailable   — can a PhonePe payment be started at all
+ *   onlineRequested   — the mode wants online but the gateway can't serve it
+ *   unavailableReason — human text for the customer when something is off
+ */
+export const paymentOptions = ({ mode, phonePeEnabled }) => {
+  const m = effectivePaymentMode(mode);
+  const online = !!phonePeEnabled;
+  const methods = m === "CASH" ? ["Cash"] : m === "ONLINE" ? (online ? ["Online"] : []) : (online ? ["Cash", "Online"] : ["Cash"]);
+  const onlineRequested = m !== "CASH" && !online;
+  const unavailableReason = !onlineRequested ? ""
+    : m === "ONLINE" ? "Online payment is temporarily unavailable at this restaurant — please try again later or ask the staff"
+    : "Online payment is temporarily unavailable — you can still pay in cash";
+  return { mode: m, methods, onlineAvailable: online && m !== "CASH", onlineRequested, unavailableReason };
 };
 
-/** Payment methods a customer may choose under the effective mode. */
-export const allowedPaymentMethods = (effectiveMode) =>
-  effectiveMode === "CASH" ? ["Cash"] : effectiveMode === "ONLINE" ? ["Online"] : ["Cash", "Online"];
+/** Payment methods a customer may choose (see paymentOptions). */
+export const allowedPaymentMethods = (mode, phonePeEnabled) => paymentOptions({ mode, phonePeEnabled }).methods;
 
 /** Does this customer order have to be paid before staff see it? */
 export const isPayFirst = (paymentMethod, phonePeEnabled) =>
   paymentMethod === "Online" && !!phonePeEnabled;
 
 /**
- * Resolves the payment method for a customer order, or throws 400. A missing
- * method defaults to the only allowed one (single-option modes) or Cash.
+ * Resolves the payment method for a customer order, or throws:
+ *   503 PAYMENT_ONLINE_UNAVAILABLE — the mode needs PhonePe and it isn't configured
+ *   400 PAYMENT_METHOD_NOT_ALLOWED — the chosen method isn't allowed by the mode
+ * A missing method defaults to the only allowed one (single-option modes) or Cash.
  */
 export const resolveCustomerPaymentMethod = ({ requested, mode, phonePeEnabled }) => {
-  const eff = effectivePaymentMode(mode, phonePeEnabled);
-  const allowed = allowedPaymentMethods(eff);
-  const method = requested ?? (allowed.length === 1 ? allowed[0] : "Cash");
-  if (!allowed.includes(method)) {
-    const e = new Error(
-      eff === "ONLINE" ? "This restaurant only accepts online payment — please pay online to place your order"
-        : eff === "CASH" ? "Online payment isn't available — please choose cash"
-        : `Payment method must be one of: ${allowed.join(", ")}`,
-    );
-    e.statusCode = 400;
-    throw e;
+  const opt = paymentOptions({ mode, phonePeEnabled });
+  const fail = (msg, statusCode, code) => Object.assign(new Error(msg), { statusCode, code });
+  if (!opt.methods.length) throw fail(opt.unavailableReason, 503, "PAYMENT_ONLINE_UNAVAILABLE");
+  const method = requested ?? (opt.methods.length === 1 ? opt.methods[0] : "Cash");
+  if (!opt.methods.includes(method)) {
+    if (method === "Online" && opt.onlineRequested) throw fail(opt.unavailableReason, 503, "PAYMENT_ONLINE_UNAVAILABLE");
+    throw fail(
+      opt.mode === "ONLINE" ? "This restaurant only accepts online payment — please pay online to place your order"
+        : opt.mode === "CASH" ? "Online payment isn't available — please choose cash"
+        : `Payment method must be one of: ${opt.methods.join(", ")}`,
+      400, "PAYMENT_METHOD_NOT_ALLOWED");
   }
   return method;
 };

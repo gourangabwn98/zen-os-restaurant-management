@@ -4,7 +4,7 @@ import {
 } from "../controllers/profileController.js";
 import { protect, dbFromHeader } from "../middleware/authMiddleware.js";
 import { requireAdmin } from "../middleware/rbac.js";
-import { isPhonePeConfigured } from "../services/paymentService.js";
+import { paymentView } from "../controllers/profileController.js";
 // import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
 import { upload } from "../middleware/uploadMiddleware.js";
 const router = express.Router();
@@ -34,7 +34,7 @@ router.get("/restaurant/profile", dbFromHeader, async (req, res) => {
     // `phonePeEnabled` reflects backend .env config (the salt key is a secret,
     // so it lives there, not on the profile document). The customer app uses
     // it to decide whether to offer "Pay with PhonePe".
-    res.json({ success: true, data: { ...profile.toObject(), phonePeEnabled: isPhonePeConfigured() } });
+    res.json({ success: true, data: { ...profile.toObject(), ...paymentView(profile) } });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
