@@ -15,6 +15,18 @@ import { handleRefundNotification, handleRefundNotificationByAttempt } from "../
 import { assertCanViewOrder } from "../services/orderService.js";
 import { afterPaymentApplied } from "../services/payFirstService.js";
 import { emitPaymentStatusChanged, emitPayFirstPromoted } from "../sockets/socket.js";
+import { paymentOptions } from "../utils/paymentMode.js";
+import { deliveryPaymentOptions } from "../utils/delivery.js";
+import { paymentDisplayState, canRetryOnlinePayment, PENDING_RETRY_AFTER_MS } from "../utils/paymentDisplayState.js";
+
+// Age of the order's latest gateway attempt (Infinity when unknown / none).
+const latestAttemptAgeMs = async (models, order) => {
+  const id = order.payment?.merchantTransactionId;
+  if (!id) return Infinity;
+  const row = await models.PaymentAttempt?.findOne({ merchantTransactionId: id });
+  const t = row?.createdAt ? new Date(row.createdAt).getTime() : null;
+  return t ? Date.now() - t : Infinity;
+};
 
 // After a verified result was applied: tell the screens, and — whether or not THIS
 // call changed anything — promote a paid pay-first order (idempotent). The second
@@ -61,7 +73,45 @@ export const initiatePhonePe = async (req, res) => {
     if (order.status === "CANCELLED") return res.status(409).json({ message: "This order was cancelled" });
     if (order.paymentStatus === "PAID") return res.status(409).json({ message: "This order is already paid" });
     if (order.status === "AWAITING_PAYMENT" && order.paymentDeadline && new Date() > order.paymentDeadline) {
-      return res.status(409).json({ message: "The time to pay for this order has run out — please place it again" });
+      return res.status(409).json({ code: "PAYMENT_EXPIRED", message: "The time to pay for this order has run out — please place it again" });
+    }
+
+    // ── The restaurant's CURRENT rules, read from the database every time ──
+    // (never the client): the order must be an online one, and the admin must
+    // still allow online payment — e.g. Admin switched BOTH → CASH while the
+    // customer's checkout was open.
+    if (order.paymentMethod !== "Online") {
+      return res.status(400).json({ code: "PAYMENT_METHOD_NOT_ALLOWED", message: "This order was not placed as an online payment" });
+    }
+    const profile = await req.models.RestaurantProfile.findOne();
+    const onlineOk = order.orderType === "ONLINE"
+      ? deliveryPaymentOptions({ profile, phonePeEnabled: true }).methods.includes("Online")
+      : paymentOptions({ mode: profile?.paymentMode, phonePeEnabled: true }).methods.includes("Online");
+    if (!onlineOk) {
+      return res.status(409).json({ code: "PAYMENT_MODE_CHANGED", message: "Online payment is no longer accepted by this restaurant — please pay by cash or ask the staff" });
+    }
+
+    // Retry safety: the same order may get a new attempt after a failure, but not while
+    // the previous attempt is young and still pending — check PhonePe first.
+    if (order.payment?.merchantTransactionId && order.payment.state === "PENDING") {
+      try {
+        const result = await fetchPhonePeStatus({ order });
+        const { order: after, changed } = await applyPhonePeResult({
+          models: req.models, orderId: order._id, merchantTransactionId: order.payment.merchantTransactionId, result,
+        });
+        await settle(req, after, changed);
+        if (after?.paymentStatus === "PAID") return res.status(409).json({ code: "ALREADY_PAID", message: "This order is already paid" });
+        if (after?.payment) order.payment = after.payment;
+      } catch (e) {
+        console.error("initiatePhonePe pre-check failed:", e.message);
+      }
+      const age = await latestAttemptAgeMs(req.models, order);
+      if (!canRetryOnlinePayment(order, { attemptAgeMs: age })) {
+        return res.status(409).json({
+          code: "PAYMENT_PENDING", retryAfterSeconds: Math.ceil(Math.max(0, PENDING_RETRY_AFTER_MS - age) / 1000),
+          message: "Your previous payment is still being confirmed. If you already paid, please wait a moment — otherwise you can retry shortly.",
+        });
+      }
     }
 
     const redirectUrl = `${clientBase()}/order/${order._id}?payment=phonepe`;
@@ -105,11 +155,23 @@ export const phonePeOrderStatus = async (req, res) => {
       }
     }
 
+    const refunds = (await req.models.PaymentRefund?.find({ order: order._id }).lean?.()) ?? [];
+    const age = await latestAttemptAgeMs(req.models, current);
     res.json({
       status: current.status,
       paymentStatus: current.paymentStatus,
       paymentMethod: current.paymentMethod,
       paymentState: current.payment?.state || "NONE",
+      // Canonical state for the screens (utils/paymentDisplayState.js).
+      displayState: paymentDisplayState(current, refunds),
+      canRetry: canRetryOnlinePayment(current, { attemptAgeMs: age }),
+      orderNumber: current.orderId || "",
+      total: current.total,
+      paymentDeadline: current.paymentDeadline || null,
+      // Reference to quote to the restaurant — PhonePe's id once known, else ours.
+      paymentReference: current.paymentStatus === "PAID"
+        ? (current.payment?.phonepeTransactionId || current.payment?.paidAttemptId || current.payment?.merchantTransactionId || "")
+        : "",
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ message: err.message });

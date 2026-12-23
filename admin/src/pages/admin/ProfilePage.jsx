@@ -92,15 +92,15 @@ const fmt12 = (hhmm) => {
 const orDash = (v) => (v && String(v).trim() ? v : "—");
 
 // ── shared bits ────────────────────────────────────────────────────────────
-const SectionCard = ({ title, sub, editing, onEdit, onSave, onCancel, viewContent, editContent }) => (
+const SectionCard = ({ title, sub, editing, onEdit, onSave, onCancel, viewContent, editContent, saving = false }) => (
   <div className="zc-card" style={{ marginBottom: 16 }}>
     <div className="zc-card-h">
       <div><div className="t">{title}</div><div className="s">{sub}</div></div>
       <div style={{ flex: 1 }} />
       {editing ? (
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="zc-btn sm" onClick={onCancel}>{t("Cancel")}</button>
-          <button type="button" className="zc-btn pri sm" onClick={onSave}>{t("Save")}</button>
+          <button type="button" className="zc-btn sm" onClick={onCancel} disabled={saving}>{t("Cancel")}</button>
+          <button type="button" className="zc-btn pri sm" onClick={onSave} disabled={saving}>{saving ? t("Saving…") : t("Save")}</button>
         </div>
       ) : (
         <button type="button" className="zc-btn sm" onClick={onEdit}>{t("Edit")}</button>
@@ -152,7 +152,7 @@ const PAYMENT_MODE_META = {
   ONLINE: { icon: "📲", label: N_("Online only (pay before ordering)"),
             help: N_("Customers pay with PhonePe first. The order reaches waiters and the kitchen only after the payment is verified; unpaid orders cancel after 15 min.") },
   BOTH:   { icon: "🔀", label: N_("Cash or online — customer chooses"),
-            help: N_("Customers pick at checkout. Choosing online works like “Online only” (pay first, then the order is sent).") },
+            help: N_("Customers pick Cash or Online at checkout. Choosing online works like “Online only” (pay first, then the order is sent). Without PhonePe set up, customers see Cash only.") },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -169,7 +169,7 @@ const DEFAULTS = {
   socialInstagram: "", socialFacebook: "", website: "",
   services: { dineIn: true, takeAway: true, delivery: true },
   notificationSound: true, banners: [], printerIps: [], editWindowMinutes: 3,
-  upiId: "", upiPayeeName: "", paymentMode: "BOTH",
+  upiId: "", upiPayeeName: "", paymentMode: "CASH",
 };
 
 export default function ProfilePage() {
@@ -246,17 +246,39 @@ export default function ProfilePage() {
       }
       const before = profile;
       setProfile(updated); setEditing((p) => ({ ...p, [sec]: false }));
+      if (sec === "payment") setPaySaving(true);
       try {
-        await updateRestaurantProfile(updated);
+        const res = await updateRestaurantProfile(updated);
         invalidate("order:profile"); // GST / service charge feed order totals
+        const saved = res?.data?.data;
+        if (sec === "payment" && saved) {
+          // Show what the SERVER now enforces, not just what we sent.
+          setProfile((p) => ({ ...p, paymentMode: saved.paymentMode || p.paymentMode, phonePeEnabled: saved.phonePeEnabled, phonePeStatus: saved.phonePeStatus, paymentOptions: saved.paymentOptions }));
+        }
         toast.success(t("Section saved"));
+        (res?.data?.warnings || []).forEach((w) => toast(t(w), { icon: "⚠️", duration: 7000 }));
       } catch (err) {
         // Roll back and reopen the section, with the server's reason
         // (e.g. "Online only" needs PhonePe configured).
         setProfile(before); setDraft(updated); setEditing((p) => ({ ...p, [sec]: true }));
-        toast.error(err?.response?.data?.message || t("Failed to save"));
-      }
+        const probs = err?.response?.data?.problems;
+        toast.error((err?.response?.data?.message || t("Failed to save")) + (Array.isArray(probs) && probs.length ? " — " + probs.join("; ") : ""), { duration: 8000 });
+      } finally { if (sec === "payment") setPaySaving(false); }
     } catch { toast.error(t("Failed to save")); }
+  };
+
+  const [paySaving, setPaySaving] = useState(false);
+  const [gwChecking, setGwChecking] = useState(false);
+  // Pull the live gateway configuration status again (after fixing the server's env).
+  const recheckGateway = async () => {
+    setGwChecking(true);
+    try {
+      const res = await getRestaurantProfile();
+      const d = res?.data?.data;
+      if (d) setProfile((p) => ({ ...p, phonePeEnabled: d.phonePeEnabled, phonePeStatus: d.phonePeStatus, paymentOptions: d.paymentOptions }));
+      toast.success(d?.phonePeEnabled ? t("PhonePe is configured") : t("PhonePe is still not configured"));
+    } catch { toast.error(t("Couldn't check the PhonePe configuration")); }
+    finally { setGwChecking(false); }
   };
 
   const set = (k, v) => setDraft((p) => ({ ...p, [k]: v }));
@@ -494,18 +516,32 @@ export default function ProfilePage() {
           />
 
           {/* Payment — UPI + PhonePe */}
-          <SectionCard title={t("Payment")} sub={t("PhonePe gateway + UPI deep-link fallback")}
+          <SectionCard title={t("Payment")} sub={t("Cash / Online / Both + PhonePe gateway")} saving={paySaving}
             editing={editing.payment} onEdit={() => startEdit("payment")} onCancel={() => cancelEdit("payment")} onSave={() => saveSection("payment")}
             viewContent={<div>
               <Kv pairs={[
                 [t("PhonePe gateway"), profile.phonePeEnabled
-                  ? t("Active — customers pay online, orders auto-confirm as Paid on a verified PhonePe result")
-                  : t("Off — set PHONEPE_MERCHANT_ID / PHONEPE_SALT_KEY in the backend .env to enable")],
-                [t("Customers can pay"), t(PAYMENT_MODE_META[profile.paymentMode || "BOTH"].label)
-                  + (profile.paymentMode === "ONLINE" && !profile.phonePeEnabled ? ` — ⚠ ${t("PhonePe is off, so customers are offered cash instead")}` : "")],
+                  ? t("Active ({v}) — customers can pay online; an order is marked Paid only on a verified PhonePe result", { v: profile.phonePeStatus?.version || "" })
+                  : t("Not configured — online payment is unavailable to customers")],
+                [t("Customers can pay"), t(PAYMENT_MODE_META[profile.paymentMode || "CASH"].label)
+                  + (profile.paymentMode !== "CASH" && !profile.phonePeEnabled ? ` — ⚠ ${profile.paymentMode === "ONLINE" ? t("customers cannot order until PhonePe is configured") : t("customers see Cash only until PhonePe is configured")}` : "")],
                 [t("UPI ID (fallback)"), profile.upiId || t("Not set — used only when the PhonePe gateway is off")],
                 [t("Payee name"), profile.upiPayeeName || profile.restaurantName || "—"],
               ]} />
+              {!profile.phonePeEnabled && (profile.phonePeStatus?.problems || []).length > 0 && (
+                <div role="alert" style={{ marginTop: 14, padding: "12px 14px", borderRadius: "var(--r-ctl)", fontSize: 12, color: "var(--text-1)", background: "var(--wait-fill)", border: "1px solid var(--wait-line)" }}>
+                  <b>{t("PhonePe is not ready — online payment stays off")}</b>
+                  <ul style={{ margin: "6px 0 8px 18px", padding: 0, color: "var(--text-2)" }}>
+                    {profile.phonePeStatus.problems.map((x) => <li key={x}>{x}</li>)}
+                  </ul>
+                  <button type="button" className="zc-btn sm" onClick={recheckGateway} disabled={gwChecking}>{gwChecking ? t("Checking…") : t("Re-check configuration")}</button>
+                </div>
+              )}
+              {profile.phonePeEnabled && (profile.phonePeStatus?.problems || []).length > 0 && (
+                <div style={{ marginTop: 14, fontSize: 11.5, color: "var(--text-2)" }}>
+                  {profile.phonePeStatus.problems.map((x) => <div key={x}>⚠ {x}</div>)}
+                </div>
+              )}
               {paymentQrBlock}
               <div style={{ marginTop: 16, padding: "12px 14px", borderRadius: "var(--r-ctl)", fontSize: 11.5, color: "var(--text-2)", background: "var(--wait-fill)", border: "1px solid var(--wait-line)" }}>
                 {t("A UPI deep-link payment is never proof of payment — those orders stay at Pending verification until an admin or waiter confirms against the bank receipt. Only a checksum-verified PhonePe result marks an order Paid automatically.")}
@@ -517,7 +553,7 @@ export default function ProfilePage() {
                   {["CASH", "ONLINE", "BOTH"].map((m) => {
                     const meta = PAYMENT_MODE_META[m];
                     const blocked = m === "ONLINE" && !profile.phonePeEnabled;
-                    const on = (draft.paymentMode || "BOTH") === m;
+                    const on = (draft.paymentMode || "CASH") === m;
                     return (
                       <button key={m} type="button" role="radio" aria-checked={on} disabled={blocked}
                         onClick={() => set("paymentMode", m)}
@@ -531,7 +567,7 @@ export default function ProfilePage() {
                         <span style={{ display: "grid", gap: 2 }}>
                           <b style={{ fontSize: 13 }}>{t(meta.label)}</b>
                           <span style={{ fontSize: 11.5, color: "var(--text-2)" }}>
-                            {blocked ? t("Needs the PhonePe gateway — set PHONEPE_MERCHANT_ID / PHONEPE_SALT_KEY in the backend .env first.") : t(meta.help)}
+                            {blocked ? t("Needs PhonePe configured on the server first (PHONEPE_API_VERSION=V2, PHONEPE_CLIENT_ID, PHONEPE_CLIENT_SECRET …).") : t(meta.help)}
                           </span>
                         </span>
                       </button>

@@ -156,7 +156,7 @@ const restaurantProfileSchema = new mongoose.Schema({
   paymentQr:         { type: String, default: "" },
   // How customers may pay: CASH | ONLINE (pay before the order reaches staff)
   // | BOTH (customer picks). See utils/paymentMode.js.
-  paymentMode:       { type: String, enum: ["CASH", "ONLINE", "BOTH"], default: "BOTH" },
+  paymentMode:       { type: String, enum: ["CASH", "ONLINE", "BOTH"], default: "CASH" },
   // Minutes a Placed (CONFIRMED) order stays editable before it moves to
   // PREPARING by itself and its KOT prints. 0 = straight to preparing.
   // See orderService.sendToKitchenTx / autoSendDueOrders.

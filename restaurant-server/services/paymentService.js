@@ -74,6 +74,36 @@ export const isPhonePeConfigured = () => {
   return Boolean(c.merchantId && c.saltKey && c.host);
 };
 
+/**
+ * Why online payment is (not) available — for the Admin → Profile warning.
+ * Names missing VARIABLES only; never a value, so it is safe to show an admin.
+ * `configured` is exactly isPhonePeConfigured().
+ */
+export const phonePeConfigStatus = () => {
+  const c = cfg();
+  const env = resolvePhonePeEnv();
+  const problems = [];
+  const has = (v) => Boolean(String(v || "").trim());
+  const v2CredsPresent = has(process.env.PHONEPE_CLIENT_ID) && has(process.env.PHONEPE_CLIENT_SECRET);
+  if (c.version === "V2") {
+    if (!has(process.env.PHONEPE_CLIENT_ID)) problems.push("PHONEPE_CLIENT_ID is not set");
+    if (!has(process.env.PHONEPE_CLIENT_SECRET)) problems.push("PHONEPE_CLIENT_SECRET is not set");
+    if (!has(process.env.PHONEPE_WEBHOOK_USERNAME) || !has(process.env.PHONEPE_WEBHOOK_PASSWORD)) {
+      problems.push("PHONEPE_WEBHOOK_USERNAME / PHONEPE_WEBHOOK_PASSWORD are not set — payments can start, but PhonePe's webhook will be rejected (the app can still confirm by polling)");
+    }
+  } else if (v2CredsPresent) {
+    problems.push("PHONEPE_CLIENT_ID / PHONEPE_CLIENT_SECRET are set but PHONEPE_API_VERSION is not V2, so they are ignored");
+  } else {
+    problems.push("PhonePe is not configured — set PHONEPE_API_VERSION=V2 with PHONEPE_CLIENT_ID and PHONEPE_CLIENT_SECRET in the backend environment");
+  }
+  if (!env.valid) problems.push(env.reason);
+  if (!has(process.env.PUBLIC_API_URL)) problems.push("PUBLIC_API_URL is not set — the server falls back to the request host");
+  if (!has(process.env.CLIENT_URL)) problems.push("CLIENT_URL is not set — customers can't be sent back to the app after paying");
+  const configured = isPhonePeConfigured();
+  // Hard blockers (online stays off) vs. warnings (online works).
+  return { configured, version: c.version, env: env.valid ? env.env : null, problems };
+};
+
 // PhonePe minimum for a payment / refund: 100 paise (₹1).
 export const MIN_PAYMENT_PAISE = 100;
 // Order lifetime asked of PhonePe (seconds): the pay-first window, inside PhonePe's 300–3600 limits.

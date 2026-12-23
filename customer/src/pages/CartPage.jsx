@@ -7,6 +7,7 @@ import { useAppState } from "../context/AppState.jsx";
 import { placeOrder, quoteOrder, saveGuestOrderToken, newIdempotencyKey } from "../services/orderService.js";
 import { checkCoupon } from "../services/couponService.js";
 import { initiatePhonePePayment } from "../services/paymentService.js";
+import { getRestaurantProfile } from "../services/restaurantService.js";
 import { PolicyLinks } from "./PolicyPage.jsx";
 import { EmptyState } from "../components/StateViews.jsx";
 import TableBadge from "../components/TableBadge.jsx";
@@ -44,7 +45,9 @@ function ShoppingCart() {
   const [phonePeEnabled, setPhonePeEnabled] = useState(false);
   // Admin → Profile → Payment (server: utils/paymentMode.js). The server
   // enforces it too; this only decides which options to offer.
-  const [payMode, setPayMode] = useState("BOTH");
+  // Server-derived (utils/paymentMode.js paymentOptions): which methods are on offer RIGHT NOW.
+  // Starts at the safe default (cash only); never assumes online is available.
+  const [payOpts, setPayOpts] = useState({ mode: "CASH", methods: ["Cash"], onlineRequested: false, unavailableReason: "" });
   const [acRate, setAcRate] = useState(20);
   // Applied coupon (public fields from GET /api/coupons). Only its CODE is
   // sent with the order — the server re-checks it and computes the discount.
@@ -67,22 +70,42 @@ function ShoppingCart() {
     if (!d) return;
     setPhonePeEnabled(Boolean(d.phonePeEnabled));
     setServices({ dineIn: true, takeAway: true, delivery: false, ...(d.services || {}) });
-    const mode = d.effectivePaymentMode || "BOTH";
-    setPayMode(mode);
+    applyPayOpts(d);
     if (d.acServiceChargePerGuest != null) setAcRate(Number(d.acServiceChargePerGuest));
-    if (mode === "ONLINE") setPaymentMethod("Online");
-    if (mode === "CASH") setPaymentMethod("Cash");
     if (d.deliveryPayment) setDeliveryPay(d.deliveryPayment);
   }, [locationGate.profile]);
 
+  // Take the payment rules from a profile payload (older servers: derive from the mode).
+  const applyPayOpts = (d) => {
+    setPhonePeEnabled(Boolean(d.phonePeEnabled));
+    const po = d.paymentOptions || (() => {
+      const m = d.effectivePaymentMode || "CASH";
+      const on = Boolean(d.phonePeEnabled);
+      return { mode: m, methods: m === "CASH" ? ["Cash"] : m === "ONLINE" ? (on ? ["Online"] : []) : (on ? ["Cash", "Online"] : ["Cash"]), onlineRequested: m !== "CASH" && !on, unavailableReason: "" };
+    })();
+    setPayOpts(po);
+  };
+  // The admin may change the payment mode while this page is open: re-read it from the
+  // server whenever the tab comes back, and after the server refuses a payment method.
+  const refreshPayOptions = async () => {
+    try { const { data } = await getRestaurantProfile(); if (data?.data) applyPayOpts(data.data); return data?.data; }
+    catch { return null; }
+  };
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === "visible") refreshPayOptions(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
   const isDelivery = orderType === "ONLINE";
-  const methods = isDelivery ? deliveryPay.methods
-    : payMode === "CASH" ? ["Cash"] : payMode === "ONLINE" ? ["Online"] : ["Cash", "Online"];
-  // Switching to / from delivery puts the right default method back.
+  const methods = isDelivery ? deliveryPay.methods : payOpts.methods;
+  const noPaymentOption = !isDelivery && methods.length === 0;
+  // Switching to / from delivery (or the admin changing the mode) puts the right default method back.
+  const payMethodsKey = payOpts.methods.join("|");
   useEffect(() => {
     if (isDelivery) setPaymentMethod(deliveryPay.defaultMethod || "Cash");
-    else setPaymentMethod(payMode === "ONLINE" ? "Online" : "Cash");
-  }, [isDelivery, deliveryPay.defaultMethod, payMode]);
+    else setPaymentMethod(payOpts.methods.length === 1 ? payOpts.methods[0] : "Cash");
+  }, [isDelivery, deliveryPay.defaultMethod, payMethodsKey]);
   // Online + PhonePe = pay first: the order reaches the restaurant only once paid.
   const payFirst = paymentMethod === "Online" && phonePeEnabled;
 
@@ -166,10 +189,11 @@ function ShoppingCart() {
     if (orderType === "DINE_IN" && !canDineIn) return false;
     if (orderType === "TAKEAWAY" && !canTakeaway) return false;
     if (isDelivery && (!canDelivery || !deliveryPay.available || deliveryProblem(delivery))) return false;
+    if (!isDelivery && noPaymentOption) return false;
     if (orderType === "DINE_IN" && locationGate.status !== "allowed") return false;
     if (isAcTable && !(guestsN >= 1 && guestsN <= 100)) return false;
     return true;
-  }, [cart.itemCount, table.checking, orderType, canDineIn, canTakeaway, locationGate.status, isAcTable, guestsN, isDelivery, canDelivery, deliveryPay.available, delivery]);
+  }, [cart.itemCount, table.checking, orderType, canDineIn, canTakeaway, locationGate.status, isAcTable, guestsN, isDelivery, canDelivery, deliveryPay.available, delivery, noPaymentOption]);
 
   const handlePlace = async () => {
     // Login is required to order (the server refuses guest orders too). The
@@ -225,6 +249,13 @@ function ShoppingCart() {
       nav(`/order/${order._id}`, { replace: true });
     } catch (err) {
       const msg = err.response?.data?.message || "Couldn't place your order. Please try again.";
+      // The restaurant changed how it takes payment while this page was open: re-read the
+      // rules so only valid options are shown, and let the customer review before retrying.
+      if (["PAYMENT_METHOD_NOT_ALLOWED", "PAYMENT_ONLINE_UNAVAILABLE"].includes(err.response?.data?.code)) {
+        await refreshPayOptions();
+        toast.error(`${msg} Payment options were updated — please review and place your order again.`, { duration: 7000 });
+        return;
+      }
       // e.g. the coupon expired while the cart was open — drop it so the
       // customer sees the real price before trying again.
       if (coupon && err.response?.status === 400 && /coupon/i.test(msg)) setCoupon(null);
@@ -245,6 +276,7 @@ function ShoppingCart() {
 
   // Why the button is disabled — shown right above it so it's never a mystery.
   const blocker = table.checking ? "Checking your table…"
+    : noPaymentOption ? payOpts.unavailableReason || "Online payment is temporarily unavailable — please try again later or ask the staff."
     : isDelivery && !deliveryPay.available ? deliveryPay.unavailableReason
     : isDelivery ? deliveryProblem(delivery)
     : orderType === "DINE_IN" && locationGate.status !== "allowed" ? locationGate.message
@@ -420,6 +452,12 @@ function ShoppingCart() {
           </button>
         ))}
       </div>
+
+      {!isDelivery && payOpts.onlineRequested && !noPaymentOption && (
+        <div className="notice" role="status" style={{ marginTop: 8 }}>
+          📲 Online payment (PhonePe) is temporarily unavailable. {payOpts.unavailableReason || "You can still pay in cash."}
+        </div>
+      )}
 
       {/* ── Place order ── */}
       {blocker && <div className="notice" role="status">{blocker}</div>}

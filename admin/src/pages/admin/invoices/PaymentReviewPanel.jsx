@@ -55,7 +55,8 @@ export default function PaymentReviewPanel({ o, onReload }) {
 
   return (
     <div>
-      <div className="inv-sec-k">{t("PhonePe payments")}</div>
+      <div className="inv-sec-k">{t("PhonePe payments")}{d.displayState ? ` · ${d.displayState.replace(/_/g, " ")}` : ""}</div>
+      {d.lastReconciledAt && <div className="inv-hint">{t("Last reconciliation")}: {fmtTime(d.lastReconciledAt)}</div>}
       {recon.reason && (
         <div className="inv-tot" style={{ borderLeft: "3px solid var(--stop)", paddingLeft: 10 }}>
           <div><span><Badge label={t(REASON_LABEL[recon.reason] || recon.reason)} kind={recon.status === "RESOLVED" ? "done" : "stop"} dot={false} /></span>
