@@ -152,3 +152,62 @@ export const uploadRestaurantLogo = async (req, res) => {
     res.json({ success: true, logo: url, data: profile });
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
+
+// ── Printers (reference list on RestaurantProfile.printerIps) ────────────────
+// POST   /admin/restaurant/printer       { ip, name, active }
+// PATCH  /admin/restaurant/printer/:id   { ip?, name?, active? }
+// DELETE /admin/restaurant/printer/:id
+import { parsePrinterInput, isValidIpv4 } from "../utils/printerIps.js";
+
+const printerReply = (res, profile, status = 200) =>
+  res.status(status).json({ success: true, data: { printerIps: profile.printerIps } });
+const fail = (res, err) => res.status(err.statusCode || 500).json({ success: false, message: err.message });
+
+export const addRestaurantPrinter = async (req, res) => {
+  try {
+    const { RestaurantProfile } = req.models;
+    const p = parsePrinterInput(req.body);
+    const profile = await RestaurantProfile.findOne();
+    if (!profile) return res.status(404).json({ success: false, message: "Profile not found" });
+    if (profile.printerIps.some((x) => x.ip === p.ip)) {
+      return res.status(409).json({ success: false, message: `A printer with IP ${p.ip} already exists` });
+    }
+    profile.printerIps.push(p);
+    await profile.save();
+    printerReply(res, profile, 201);
+  } catch (err) { fail(res, err); }
+};
+
+export const updateRestaurantPrinter = async (req, res) => {
+  try {
+    const { RestaurantProfile } = req.models;
+    const profile = await RestaurantProfile.findOne();
+    const printer = profile?.printerIps.id(req.params.id);
+    if (!printer) return res.status(404).json({ success: false, message: "Printer not found" });
+    const b = req.body || {};
+    if (b.ip !== undefined) {
+      const ip = String(b.ip).trim();
+      if (!isValidIpv4(ip)) return res.status(400).json({ success: false, message: "Enter a valid IPv4 address" });
+      if (profile.printerIps.some((x) => x.ip === ip && String(x._id) !== String(printer._id))) {
+        return res.status(409).json({ success: false, message: `A printer with IP ${ip} already exists` });
+      }
+      printer.ip = ip;
+    }
+    if (b.name !== undefined) printer.name = String(b.name).trim().slice(0, 60) || "Printer";
+    if (b.active !== undefined) printer.active = b.active === true;
+    await profile.save();
+    printerReply(res, profile);
+  } catch (err) { fail(res, err); }
+};
+
+export const deleteRestaurantPrinter = async (req, res) => {
+  try {
+    const { RestaurantProfile } = req.models;
+    const profile = await RestaurantProfile.findOne();
+    const printer = profile?.printerIps.id(req.params.id);
+    if (!printer) return res.status(404).json({ success: false, message: "Printer not found" });
+    printer.deleteOne();
+    await profile.save();
+    printerReply(res, profile);
+  } catch (err) { fail(res, err); }
+};

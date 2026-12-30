@@ -1,4 +1,5 @@
 export const notFound = (req, res, next) => {
+  res.status(404); // otherwise errorHandler turns an unknown route into a 500
   next(new Error(`Not Found — ${req.originalUrl}`));
 };
 

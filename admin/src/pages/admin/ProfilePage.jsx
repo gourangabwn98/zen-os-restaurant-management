@@ -389,7 +389,7 @@ export default function ProfilePage() {
       const upd = res?.data?.data;
       if (upd) { setProfile((p) => ({ ...p, printerIps: upd.printerIps })); setDraft((p) => ({ ...p, printerIps: upd.printerIps })); }
       setNewPrinterIp(""); setNewPrinterName(""); toast.success(t("Printer added"));
-    } catch { toast.error(t("Failed")); }
+    } catch (e) { toast.error(e?.response?.data?.message || t("Failed")); }
     finally { setPrinterSaving(false); }
   };
 
@@ -677,6 +677,10 @@ export default function ProfilePage() {
               <span style={{ fontSize: 11, color: "var(--text-3)" }}>{tn(profile.printerIps.length, "{n} printer", "{n} printers")}</span>
             </div>
             <div style={{ padding: 18 }}>
+              <div role="note" style={{ fontSize: 12, lineHeight: 1.5, padding: "9px 12px", marginBottom: 12, borderRadius: 8, border: "1px solid var(--border, #d9d9d9)", background: "var(--surface-2, rgba(128,128,128,.08))", color: "var(--text-2)" }}>
+                <b>{t("This list is separate from printing.")}</b>{" "}
+                {t("Adding, switching off or removing a printer here does NOT change what the print service prints on. Bill and kitchen printers are set only in printers.config.json next to SohojPrintService.exe on the restaurant PC.")}
+              </div>
               {profile.printerIps.length === 0 ? (
                 <div style={{ fontSize: 12.5, color: "var(--text-3)", fontStyle: "italic", paddingBottom: 8 }}>{t("No printers configured")}</div>
               ) : profile.printerIps.map((printer) => (
