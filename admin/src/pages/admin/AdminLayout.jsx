@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { canOpenPage, isManager, isInventoryManager } from "../../utils/access.js";
-import { getDashboard, getRestaurantProfile } from "../../services/adminService.js";
+import { getDashboard, getDashboardCounts, getRestaurantProfile } from "../../services/adminService.js";
 import { getSocket } from "../../services/socketService.js";
 import { useLiveOrders } from "../../hooks/useLiveOrders.js";
 import { invalidate } from "../../services/cache.js";
@@ -265,17 +265,33 @@ export default function AdminLayout() {
     getRestaurantProfile()
       .then((profileRes) => setRestaurant(profileRes?.data?.data || profileRes?.data || null))
       .catch(() => {});
-    if (!isInventoryManager(user)) getDashboard()
-      .then((dashRes) => setDashboardData(dashRes.data))
-      .catch(() => toast.error(t("Failed to load dashboard")));
   }, [user, navigate]);
   useEffect(() => { if (!inventoryManager) prefetchPages(); }, [inventoryManager]);
-  // Sidebar order badge: re-read the counts on every order event (a new
-  // customer order shows at once) and after a socket reconnect.
+
+  // Full dashboard (GET /admin/dashboard — scans the order history): only the
+  // Dashboard page shows it, so it loads whenever that page is opened and is
+  // refreshed on order events while it stays open — the page is as live as
+  // before. It is no longer re-read on every event on every other page.
+  const loadDashboard = useCallback(() => getDashboard().then((r) => setDashboardData(r.data)), []);
+  useEffect(() => {
+    if (!user || inventoryManager || activePage !== "dashboard") return;
+    loadDashboard().catch(() => toast.error(t("Failed to load dashboard")));
+  }, [user, inventoryManager, activePage, loadDashboard]);
+
+  // Sidebar badge: GET /admin/dashboard/counts (indexed counts, no order
+  // document read) on login, on every order event and after a reconnect.
+  // A backend older than this build has no /counts (404) → fall back to the
+  // full dashboard, i.e. exactly the old behaviour.
+  const [badgeCounts, setBadgeCounts] = useState(null);
+  const loadBadgeCounts = useCallback(() => getDashboardCounts()
+    .then((r) => setBadgeCounts(r.data))
+    .catch((err) => { if (err?.response?.status === 404) loadDashboard().catch(() => {}); }), [loadDashboard]);
+  useEffect(() => { if (user && !inventoryManager) loadBadgeCounts(); }, [user, inventoryManager, loadBadgeCounts]);
   const refreshCounts = useCallback(() => {
     if (inventoryManager) return;
-    getDashboard().then((r) => setDashboardData(r.data)).catch(() => {});
-  }, [inventoryManager]);
+    loadBadgeCounts();
+    if (activePage === "dashboard") loadDashboard().catch(() => {});
+  }, [inventoryManager, activePage, loadBadgeCounts, loadDashboard]);
   useLiveOrders(refreshCounts, { debounceMs: 800 });
   // Any menu change (this admin or another device) drops the cached order data.
   useEffect(() => {
@@ -300,10 +316,12 @@ export default function AdminLayout() {
   // Real, cheap-to-derive counts only — no invented numbers. Everything else
   // in the reference's nav badges (Kitchen, Dashboard, Insights, …) was blank
   // too, so most items here stay without a badge.
-  const activeOrders = (dashboardData?.ordersByStatus || [])
+  // Same rule as before; the counts response has the same field names.
+  const badgeSource = badgeCounts || dashboardData;
+  const activeOrders = (badgeSource?.ordersByStatus || [])
     .filter((s) => s._id !== "COMPLETED" && s._id !== "CANCELLED")
     .reduce((sum, s) => sum + (s.count || 0), 0);
-  const totalTables = dashboardData?.stats?.totalTables || 0;
+  const totalTables = badgeSource?.stats?.totalTables || 0;
   const badgeFor = (key) => (key === "active" ? activeOrders : key === "tables" ? totalTables : 0);
 
   return (

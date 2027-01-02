@@ -16,5 +16,8 @@ export const initiatePhonePePayment = (orderId) =>
 
 // GET /api/payments/phonepe/status/:orderId → { paymentStatus, paymentMethod, paymentState }
 // Does a live gateway status check server-side; safe to call repeatedly.
-export const getPhonePePaymentStatus = (orderId) =>
-  api.get(`/payments/phonepe/status/${orderId}`, { headers: guestHeaders(orderId) });
+// returnToken: the rt= value from the PhonePe redirect URL (payment status only).
+export const getPhonePePaymentStatus = (orderId, returnToken = null) =>
+  api.get(`/payments/phonepe/status/${orderId}`, {
+    headers: { ...guestHeaders(orderId), ...(returnToken ? { "x-payment-return-token": returnToken } : {}) },
+  });

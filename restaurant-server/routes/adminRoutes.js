@@ -3,7 +3,7 @@ import { protect } from "../middleware/authMiddleware.js";
 import { requireStaff, requireAdmin, requireManagement } from "../middleware/rbac.js";
 import { requireWaiterOnDuty } from "../middleware/dutyMiddleware.js";
 import {
-  getDashboardStats, getAllOrders, updateOrderPayment, updateOrderStatus,
+  getDashboardStats, getDashboardCounts, getAllOrders, updateOrderPayment, updateOrderStatus,
   getAllUsers, deleteUser, getAllInvoices, updateInvoiceStatus,
   addItemsToOrder, getCombinedBill, printBill, getSalesInsights, getInsightsOverview,
 } from "../controllers/adminController.js";
@@ -25,6 +25,8 @@ router.use(protect);
 
 // Staff (admin + waiter) — day-to-day floor operations
 router.get("/dashboard",             requireStaff, getDashboardStats);
+// Sidebar badge only — cheap indexed counts (re-read on every order event).
+router.get("/dashboard/counts",      requireStaff, getDashboardCounts);
 router.get("/orders",                requireStaff, getAllOrders);
 router.get("/orders/combined-bill",  requireStaff, getCombinedBill);
 // Combine Bill for a table, or an order + its follow-ups (KH-07) — staff pick

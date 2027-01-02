@@ -7,7 +7,7 @@ import {
 import { getStaffReport, getMyStaffStats } from "../services/staffReportService.js";
 import { getMySummaryForRange, setEmployeeShift, shiftStateOf } from "../services/attendanceService.js";
 import { buildActor } from "../services/orderService.js";
-import { emitAttendanceUpdated } from "../sockets/socket.js";
+import { emitAttendanceUpdated, disconnectUserSockets } from "../sockets/socket.js";
 import { getRoleFromUser } from "../services/orderService.js";
 import { resolveTimezone } from "../utils/menuSchedule.js";
 
@@ -74,6 +74,9 @@ export const toggleEmployeeStatus = async (req, res) => {
   try {
     const { User } = req.models;
     const employee = await setEmployeeStatus({ User, id: req.params.id, status: req.body.status, roles: employeeRolesFor(req.user) });
+    // A deactivated employee's open apps must stop receiving live data now,
+    // not at their next reconnect (the handshake refuses that one).
+    if (employee.status === "Inactive") disconnectUserSockets(employee._id);
     res.json({ employee });
   } catch (err) {
     res.status(err.statusCode || 500).json({ message: err.message });

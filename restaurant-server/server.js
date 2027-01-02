@@ -69,6 +69,9 @@ import { publishDeliveryEffects } from "./services/deliveryRealtime.js";
 import { errorHandler, notFound } from "./middleware/errorMiddleware.js";
 import compression from "compression";
 import { sanitizeInput } from "./middleware/sanitizeInput.js";
+import { protect } from "./middleware/authMiddleware.js";
+import { requireAdmin } from "./middleware/rbac.js";
+import { rateLimit } from "./middleware/rateLimit.js";
 
 // Deployment settings security depends on (warns; stops only without JWT_SECRET).
 runSecurityCheck();
@@ -95,7 +98,9 @@ app.use(cors({
   // (see services/orderService.js assertCanViewOrder) — without it in the
   // allowlist, the browser's CORS preflight blocks the request outright and
   // the customer app's order page fails with "Couldn't load this order".
-  allowedHeaders: ["Content-Type","Authorization","x-guest-order-token"],
+  // x-payment-return-token: the PhonePe return page's status poll for a
+  // customer who came back without their login (utils/guestOrderToken.js).
+  allowedHeaders: ["Content-Type","Authorization","x-guest-order-token","x-payment-return-token"],
 }));
 
 // gzip every API response — order lists shrink ~85%, which is most of the
@@ -150,7 +155,19 @@ app.use("/api/coupons",           couponRoutes);
 app.use("/api/attendance",        attendanceRoutes);
 app.use("/api/delivery",          deliveryRoutes);
 
-app.get("/api/test-whatsapp/:phone", async (req, res) => {
+// Admin-only WhatsApp delivery test. It used to be PUBLIC — anyone could make
+// the Twilio account message any number (cost/spam abuse). Now: a valid JWT,
+// role admin, a 10-digit Indian mobile number (the sender prefixes +91), and
+// at most 5 sends per admin per 10 minutes. Same path/method/response.
+const INDIAN_MOBILE = /^[6-9]\d{9}$/;
+const testWhatsAppLimit = rateLimit({
+  windowMs: 10 * 60 * 1000, max: 5,
+  message: "Too many WhatsApp test messages — try again in a few minutes",
+});
+app.get("/api/test-whatsapp/:phone", protect, requireAdmin, testWhatsAppLimit, async (req, res) => {
+  if (!INDIAN_MOBILE.test(req.params.phone)) {
+    return res.status(400).json({ message: "Enter a 10-digit mobile number (without +91)" });
+  }
   const { sendWhatsAppBill } = await import("./utils/sendWhatsAppBill.js");
   await sendWhatsAppBill(req.params.phone, {
     orderId: "TEST001",

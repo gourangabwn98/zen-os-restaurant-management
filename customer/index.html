@@ -2,6 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Explicit (older Android WebViews default to sending full URLs): other
+         sites only ever see this app's origin, never a page path or query
+         such as the PhonePe return token. Origin is kept so referrer-restricted
+         API keys keep working. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"

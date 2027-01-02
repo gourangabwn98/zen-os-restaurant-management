@@ -1,0 +1,203 @@
+{
+  "ranAt": "2027-01-02T18:24:55.633Z",
+  "checks": [
+    {
+      "area": "auth",
+      "check": "Firebase/OTP login code untouched (authController, authRoutes, firebase*, auth contexts, authMiddleware)",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "area": "auth",
+      "check": "JWT-authenticated REST still works for every role (GET /admin/orders as admin & waiter, /kitchen/orders as chef, /orders/my as customer)",
+      "result": "PASS"
+    },
+    {
+      "area": "customer",
+      "check": "customer places a dine-in order (201)",
+      "result": "PASS",
+      "detail": 201
+    },
+    {
+      "area": "customer",
+      "check": "order history (GET /orders/my) lists the new order",
+      "result": "PASS",
+      "detail": 200
+    },
+    {
+      "area": "customer",
+      "check": "order history query uses user_1_createdAt_-1 once built",
+      "result": "PASS"
+    },
+    {
+      "area": "customer",
+      "check": "owner can read its order (200)",
+      "result": "PASS"
+    },
+    {
+      "area": "admin",
+      "check": "admin socket gets order:new (+ legacy order-approval-request for old builds)",
+      "result": "PASS"
+    },
+    {
+      "area": "waiter",
+      "check": "waiter socket gets order:new",
+      "result": "PASS"
+    },
+    {
+      "area": "waiter",
+      "check": "waiter accepts (200) → PREPARING (0-min window)",
+      "result": "PASS",
+      "detail": "PREPARING"
+    },
+    {
+      "area": "customer",
+      "check": "customer order room gets order:confirmed / order:status_changed",
+      "result": "PASS"
+    },
+    {
+      "area": "printer",
+      "check": "print-service socket gets kot:created with a jobId and the items",
+      "result": "PASS",
+      "detail": "6b3940f56f8960ecac0af679"
+    },
+    {
+      "area": "chef",
+      "check": "chef socket gets kot:created + order:status_changed (kitchen-safe: no customer phone)",
+      "result": "PASS"
+    },
+    {
+      "area": "admin",
+      "check": "admin gets kot:created (+ legacy kot-print)",
+      "result": "PASS"
+    },
+    {
+      "area": "chef",
+      "check": "kitchen board lists the order as PREPARING",
+      "result": "PASS"
+    },
+    {
+      "area": "printer",
+      "check": "get-queue lists the pending KOT",
+      "result": "PASS",
+      "detail": 1
+    },
+    {
+      "area": "printer",
+      "check": "PRINTED reported → staff get kot:status_changed PRINTED",
+      "result": "PASS"
+    },
+    {
+      "area": "printer",
+      "check": "a printed job leaves the queue (no reprint on reconnect)",
+      "result": "PASS"
+    },
+    {
+      "area": "chef",
+      "check": "chef marks READY (200)",
+      "result": "PASS"
+    },
+    {
+      "area": "waiter",
+      "check": "waiter sees READY live",
+      "result": "PASS"
+    },
+    {
+      "area": "waiter",
+      "check": "waiter marks SERVED (200)",
+      "result": "PASS"
+    },
+    {
+      "area": "admin",
+      "check": "admin live order list includes the order as DELIVERED",
+      "result": "PASS"
+    },
+    {
+      "area": "admin",
+      "check": "OLD admin builds: GET /admin/dashboard unchanged (200, same fields)",
+      "result": "PASS"
+    },
+    {
+      "area": "admin",
+      "check": "NEW admin build: /dashboard/counts (200) agrees with /dashboard badge",
+      "result": "PASS",
+      "detail": {
+        "counts": 1
+      }
+    },
+    {
+      "area": "admin",
+      "check": "waiter list endpoint (GET /admin/orders?limit=100) 200",
+      "result": "PASS"
+    },
+    {
+      "area": "payment",
+      "check": "return page status poll without login, with rt → 200, no customer PII",
+      "result": "PASS",
+      "detail": [
+        "status",
+        "paymentStatus",
+        "paymentMethod",
+        "paymentState",
+        "displayState",
+        "canRetry",
+        "orderNumber",
+        "total",
+        "paymentDeadline",
+        "paymentReference"
+      ]
+    },
+    {
+      "area": "payment",
+      "check": "return page status poll as the logged-in owner (no rt) → 200 (the normal case)",
+      "result": "PASS"
+    },
+    {
+      "area": "payment",
+      "check": "initiate with PhonePe unconfigured → 503 (no gateway call attempted)",
+      "result": "PASS"
+    },
+    {
+      "area": "payment",
+      "check": "old customer build without login or token → 401 (no data; shows its generic error)",
+      "result": "PASS"
+    },
+    {
+      "area": "guest",
+      "check": "guest with its order token can read its order (200)",
+      "result": "PASS"
+    },
+    {
+      "area": "guest",
+      "check": "guest tracking room gets the live update",
+      "result": "PASS"
+    },
+    {
+      "area": "guest",
+      "check": "guest socket receives nothing about the OTHER customer's order",
+      "result": "PASS"
+    },
+    {
+      "area": "sockets",
+      "check": "admin and customer sockets reconnect by themselves",
+      "result": "PASS"
+    },
+    {
+      "area": "sockets",
+      "check": "admin catch-up refetch after reconnect contains the order placed while disconnected",
+      "result": "PASS"
+    },
+    {
+      "area": "sockets",
+      "check": "customer order room after a reconnect (no re-join yet — Phase 2 item R2)",
+      "result": "KNOWN",
+      "detail": "customer app emits join-order only once; page also polls every 15 s"
+    }
+  ],
+  "summary": {
+    "pass": 33,
+    "fail": 0,
+    "known": 1
+  },
+  "serverErrors": []
+}

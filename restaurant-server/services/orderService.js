@@ -16,7 +16,7 @@ import { normalizeDiningArea, tableDisplayNo, tableDisplayName, DINING_AREA_AC_R
 import { parseGuests, acChargeForNewOrder } from "./acServiceCharge.js";
 import { findOrOpenTableSession, closeTableSession } from "./tableSessionService.js";
 import { findNextMatch } from "./waitlistService.js";
-import { signGuestOrderToken, verifyGuestOrderToken } from "../utils/guestOrderToken.js";
+import { signGuestOrderToken, verifyGuestOrderToken, verifyPaymentReturnToken } from "../utils/guestOrderToken.js";
 import {
   deductStockForOrder, reverseStockForOrder, restockEditedOrder, calculateRecipeConsumption, validateInventoryForConsumption,
 } from "./inventoryService.js";
@@ -154,6 +154,36 @@ export const resolveFollowUpParent = async ({ Order, parentId, user }) => {
   };
 };
 
+/**
+ * Duplicate-order (idempotency) lookup. The only index on idempotencyKey is
+ * the PARTIAL unique index { $type: "string" } (config/getModels.js), and
+ * MongoDB uses a partial index only when the query itself implies its filter.
+ * A plain { idempotencyKey: k } doesn't, so it scanned the WHOLE orders
+ * collection on every new order (measured: docs/performance-audit/11).
+ * Same match as before: the path is a String, so Mongoose casts $eq to a
+ * string exactly as it cast the plain value; uniqueness is still enforced by
+ * the index on insert.
+ */
+export const idempotencyKeyFilter = (key) => ({ idempotencyKey: { $eq: key, $type: "string" } });
+
+/**
+ * A replayed idempotency key returns the original order ONLY to the identity
+ * that placed it (same user id). Keys are unique across the restaurant (the
+ * index), so a key sent by someone else still can never create a second
+ * order — but it used to hand them the other customer's full order (name,
+ * phone, items, total). Now: 409, no order data. Legitimate retries (double
+ * tap, network retry, app resume) always come from the same login.
+ * Restaurant scope: one database per restaurant (CLAUDE.md rule 1).
+ */
+const assertSameOrderRequester = (order, user) => {
+  const owner = order.user?._id ?? order.user;
+  if (owner && user && String(owner) === String(user._id)) return order;
+  const err = new Error("This order request can't be repeated. Please place the order again.");
+  err.statusCode = 409;
+  err.code = "IDEMPOTENCY_KEY_CONFLICT";
+  throw err;
+};
+
 export const placeOrderTx = async ({ req, body }) => {
   // Chefs are kitchen-only — placing an order (as themselves or as an
   // accidental "customer" via getSourceFromUser's fallback) is outside
@@ -200,13 +230,13 @@ export const placeOrderTx = async ({ req, body }) => {
   // in a row — the idempotency replay check, the restaurant settings and the
   // table. Nothing is written yet; the replay is still answered first.
   const [existing, restaurant, tableDoc] = await Promise.all([
-    idempotencyKey ? Order.findOne({ idempotencyKey }) : null,
+    idempotencyKey ? Order.findOne(idempotencyKeyFilter(idempotencyKey)) : null,
     RestaurantProfile.findOne(),
     normalizedType === "DINE_IN" && tableNo ? Table.findOne({ tableNo: Number(tableNo) }) : null,
   ]);
 
   // ── Idempotency: replay-safe "place order" ────────────────────────────────
-  if (existing) return { order: existing, alreadyExisted: true };
+  if (existing) return { order: assertSameOrderRequester(existing, req.user), alreadyExisted: true };
 
   if (normalizedType === "DINE_IN" && !tableNo) {
     const err = new Error("Table number is required for dine-in orders");
@@ -402,8 +432,8 @@ export const placeOrderTx = async ({ req, body }) => {
     // `findOne({ idempotencyKey: undefined })` → `findOne({})` → return an
     // arbitrary existing order as a false success.
     if (err?.code === 11000 && err.keyPattern?.idempotencyKey && idempotencyKey) {
-      const raced = await Order.findOne({ idempotencyKey });
-      if (raced) return { order: raced, alreadyExisted: true };
+      const raced = await Order.findOne(idempotencyKeyFilter(idempotencyKey));
+      if (raced) return { order: assertSameOrderRequester(raced, req.user), alreadyExisted: true };
     }
     throw err;
   }
@@ -1092,13 +1122,37 @@ export const assertCanViewOrder = (req, order) => {
     return;
   }
 
-  // Guest: soft-check — only enforced if a token was actually supplied, so
-  // the current (unmodified this phase) customer app, which sends no token,
-  // keeps working exactly as before.
-  const token = req.headers["x-guest-order-token"];
-  if (token && !verifyGuestOrderToken(token, order._id)) {
+  // No login: the signed, order-scoped guest token is REQUIRED (it used to be
+  // a soft check enforced only when a token was sent — so anyone holding an
+  // order _id got the full order with the customer's name, phone and email).
+  // No token → 401 (log in); a wrong/expired/other-order token → 403.
+  const token = req.headers?.["x-guest-order-token"];
+  if (!token) {
+    const err = new Error("Please log in to view this order");
+    err.statusCode = 401;
+    err.code = "ORDER_LOGIN_REQUIRED";
+    throw err;
+  }
+  if (!verifyGuestOrderToken(token, order._id)) {
     const err = new Error("Not authorized to view this order");
     err.statusCode = 403;
+    throw err;
+  }
+};
+
+/**
+ * The PhonePe return page's status poll (GET /api/payments/phonepe/status/:id)
+ * returns only payment state + order number + total — no customer data. So on
+ * top of everything assertCanViewOrder accepts, it also accepts the short-lived
+ * payment-return token from the redirect URL (header x-payment-return-token):
+ * a customer who comes back without their login can still see whether the
+ * payment went through. Nothing else accepts that token.
+ */
+export const assertCanViewPaymentStatus = (req, order) => {
+  try {
+    assertCanViewOrder(req, order);
+  } catch (err) {
+    if (!req.user && verifyPaymentReturnToken(req.headers?.["x-payment-return-token"], order._id)) return;
     throw err;
   }
 };

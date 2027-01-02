@@ -7,7 +7,7 @@ import { priceItems, computeTotals } from "../utils/pricing.js";
 import { getScheduleContext } from "../services/menuScheduleService.js";
 import { transitionOrderStatusTx, buildActor, getRoleFromUser, EDITABLE_STATUSES } from "../services/orderService.js";
 import { kickDeliveryForOrder } from "../services/deliveryRealtime.js";
-import { ORDER_STATUSES, PAYMENT_STATUSES, canSetPaymentStatus } from "../utils/orderStateMachine.js";
+import { ORDER_STATUSES, PAYMENT_STATUSES, canSetPaymentStatus, isTerminalStatus } from "../utils/orderStateMachine.js";
 import {
   emitOrderStatusChanged, emitOrderCancelled, emitOrderConfirmed,
   emitKotCreated, emitBillPrint, emitPaymentStatusChanged, emitTableCleared,
@@ -82,6 +82,40 @@ export const getDashboardStats = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Dashboard error" });
+  }
+};
+
+// ── GET /api/admin/dashboard/counts ──────────────────────────────────────────
+// What the admin sidebar badge needs after EVERY order event: the number of
+// orders that aren't finished yet (+ active tables). It used to re-run the
+// whole dashboard above for this — an all-time revenue aggregate and a
+// $group over every order ever placed, on every event, for every open admin
+// tab. Here: one countDocuments per non-terminal status, each an index-only
+// COUNT_SCAN on { status, createdAt } (no order document is read).
+// Same number as before: the sidebar summed ordersByStatus except COMPLETED /
+// CANCELLED (AWAITING_PAYMENT included), and the terminal statuses are exactly
+// those two (isTerminalStatus; asserted in test/phase1Performance.test.js).
+// The response mirrors the dashboard's field names so callers read it the same way.
+export const BADGE_ORDER_STATUSES = ORDER_STATUSES.filter((s) => !isTerminalStatus(s));
+
+export const getDashboardCounts = async (req, res) => {
+  try {
+    const { Order, Table } = req.models;
+    const [counts, totalTables] = await Promise.all([
+      Promise.all(BADGE_ORDER_STATUSES.map((status) => Order.countDocuments({ status }))),
+      Table.countDocuments({ status: "Active" }).catch(() => 0),
+    ]);
+    const ordersByStatus = BADGE_ORDER_STATUSES
+      .map((status, i) => ({ _id: status, count: counts[i] }))
+      .filter((row) => row.count > 0); // like the $group it replaces: absent statuses have no row
+    res.json({
+      ordersByStatus,
+      activeOrders: counts.reduce((a, b) => a + b, 0),
+      stats: { totalTables },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Dashboard counts error" });
   }
 };
 
