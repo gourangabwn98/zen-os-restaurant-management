@@ -1,0 +1,452 @@
+{
+  "ranAt": "2027-01-02T17:41:29.849Z",
+  "flow": {
+    "place": 201,
+    "accept": 200,
+    "ready": 200,
+    "served": 200,
+    "place2": 201,
+    "cancel2": 200
+  },
+  "rest": {
+    "otherCustomerGetsOrder": 403,
+    "guestGetsOrder": 200,
+    "ownerGetsOrder": 200,
+    "restaurantBAdminGetsAOrder": 404,
+    "inactiveCustomerRest": 403
+  },
+  "whatsapp": {
+    "noToken": 200,
+    "customer": 200,
+    "waiter": 200,
+    "chef": 200,
+    "adminInvalidPhone": 200,
+    "adminBurst": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ]
+  },
+  "eventsBySocket": {
+    "A:guest": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "new-order",
+        "order-status-updated",
+        "order-rejected"
+      ]
+    },
+    "A:customer-owner": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "order:confirmed",
+        "new-order",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:other-customer": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "new-order",
+        "order-status-updated",
+        "order-rejected"
+      ]
+    },
+    "A:admin": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:waiter": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:chef": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "new-order",
+        "kot:created",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:waiter-to-deactivate": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:inactive-waiter": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    "A:inactive-customer": {
+      "connected": true,
+      "error": null,
+      "events": [
+        "new-order",
+        "order-status-updated",
+        "order-rejected"
+      ]
+    },
+    "A:forged-token": {
+      "connected": false,
+      "error": "Socket auth failed: invalid signature",
+      "events": []
+    },
+    "B:admin": {
+      "connected": true,
+      "error": null,
+      "events": []
+    },
+    "B:waiter": {
+      "connected": true,
+      "error": null,
+      "events": []
+    },
+    "B:chef": {
+      "connected": true,
+      "error": null,
+      "events": []
+    },
+    "B:guest": {
+      "connected": true,
+      "error": null,
+      "events": []
+    },
+    "A:deactivated-reconnect": {
+      "connected": true,
+      "error": null,
+      "events": []
+    }
+  },
+  "checks": [
+    {
+      "area": "flow",
+      "check": "order lifecycle works (place 201, accept/ready/served 200, cancel 200)",
+      "result": "PASS",
+      "detail": {
+        "place": 201,
+        "accept": 200,
+        "ready": 200,
+        "served": 200,
+        "place2": 201,
+        "cancel2": 200
+      }
+    },
+    {
+      "area": "guest",
+      "check": "unauthenticated guest receives NO order event",
+      "result": "FAIL",
+      "detail": [
+        "new-order",
+        "order-status-updated",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "guest",
+      "check": "guest never receives the customer's phone",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "guest",
+      "check": "guest never receives the customer's name",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "customer",
+      "check": "owner still receives its own order status updates (order room)",
+      "result": "PASS",
+      "detail": [
+        "order:confirmed",
+        "new-order",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "customer",
+      "check": "another customer receives nothing about the order",
+      "result": "FAIL",
+      "detail": [
+        "new-order",
+        "order-status-updated",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "customer",
+      "check": "another customer can't read the order over REST",
+      "result": "PASS",
+      "detail": 403
+    },
+    {
+      "area": "customer",
+      "check": "guest (no token) can't read an order over REST — pre-existing, NOT Phase 1 scope",
+      "result": "OPEN",
+      "detail": 200
+    },
+    {
+      "area": "customer",
+      "check": "owner can read the order over REST",
+      "result": "PASS",
+      "detail": 200
+    },
+    {
+      "area": "chef",
+      "check": "chef receives the kitchen feed (kot:created, order:status_changed)",
+      "result": "PASS",
+      "detail": [
+        "new-order",
+        "kot:created",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "chef",
+      "check": "chef never receives the customer's phone",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "chef",
+      "check": "chef never receives the customer's name",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "chef",
+      "check": "chef never receives payment status / totals",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "chef",
+      "check": "chef can't join an order room (no order:confirmed from the room)",
+      "result": "PASS",
+      "detail": [
+        "new-order",
+        "kot:created",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "waiter",
+      "check": "waiter receives the staff feed (order:new, order:status_changed, order:cancelled)",
+      "result": "PASS",
+      "detail": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "admin",
+      "check": "admin receives the staff feed (order:new, order:confirmed, order:status_changed, kot:created, order:cancelled)",
+      "result": "PASS",
+      "detail": [
+        "order:new",
+        "order-approval-request",
+        "order:confirmed",
+        "new-order",
+        "kot:created",
+        "kot-print",
+        "order:status_changed",
+        "order-status-updated",
+        "order:cancelled",
+        "order-rejected"
+      ]
+    },
+    {
+      "area": "auth",
+      "check": "inactive waiter is refused at the socket handshake",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "auth",
+      "check": "inactive customer is refused at the socket handshake",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "auth",
+      "check": "forged/invalid JWT is refused",
+      "result": "PASS",
+      "detail": "Socket auth failed: invalid signature"
+    },
+    {
+      "area": "auth",
+      "check": "inactive customer is refused over REST (unchanged behaviour)",
+      "result": "PASS",
+      "detail": 403
+    },
+    {
+      "area": "auth",
+      "check": "deactivating a connected waiter ends its live socket",
+      "result": "FAIL",
+      "detail": {
+        "deactivate": 200,
+        "disconnectedByServer": false
+      }
+    },
+    {
+      "area": "auth",
+      "check": "deactivated waiter can't reconnect",
+      "result": "FAIL",
+      "detail": null
+    },
+    {
+      "area": "auth",
+      "check": "active users connect normally",
+      "result": "PASS",
+      "detail": null
+    },
+    {
+      "area": "isolation",
+      "check": "restaurant B sockets (admin/waiter/chef/guest) receive nothing from restaurant A",
+      "result": "PASS",
+      "detail": [
+        [
+          "B:admin",
+          []
+        ],
+        [
+          "B:waiter",
+          []
+        ],
+        [
+          "B:chef",
+          []
+        ],
+        [
+          "B:guest",
+          []
+        ]
+      ]
+    },
+    {
+      "area": "isolation",
+      "check": "restaurant B admin can't read restaurant A's order",
+      "result": "PASS",
+      "detail": 404
+    },
+    {
+      "area": "whatsapp",
+      "check": "no token → 401",
+      "result": "FAIL",
+      "detail": 200
+    },
+    {
+      "area": "whatsapp",
+      "check": "customer / waiter / chef → 403",
+      "result": "FAIL",
+      "detail": [
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "area": "whatsapp",
+      "check": "admin with invalid phone → 400",
+      "result": "FAIL",
+      "detail": 200
+    },
+    {
+      "area": "whatsapp",
+      "check": "admin test send works, then is rate-limited (429)",
+      "result": "FAIL",
+      "detail": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  ],
+  "summary": {
+    "pass": 13,
+    "fail": 15,
+    "openOutOfScope": 1
+  }
+}

@@ -12,7 +12,8 @@ import {
   findOrderByAttemptId,
 } from "../services/paymentService.js";
 import { handleRefundNotification, handleRefundNotificationByAttempt } from "../services/paymentReconService.js";
-import { assertCanViewOrder } from "../services/orderService.js";
+import { assertCanViewOrder, assertCanViewPaymentStatus } from "../services/orderService.js";
+import { signPaymentReturnToken } from "../utils/guestOrderToken.js";
 import { afterPaymentApplied } from "../services/payFirstService.js";
 import { emitPaymentStatusChanged, emitPayFirstPromoted } from "../sockets/socket.js";
 import { paymentOptions } from "../utils/paymentMode.js";
@@ -114,7 +115,11 @@ export const initiatePhonePe = async (req, res) => {
       }
     }
 
-    const redirectUrl = `${clientBase()}/order/${order._id}?payment=phonepe`;
+    // rt = short-lived payment-return token (utils/guestOrderToken.js): lets
+    // the return page show the PII-free payment status even if the customer
+    // lands back without their login. It is NOT proof of payment and unlocks
+    // nothing else — the status is still verified with PhonePe server-side.
+    const redirectUrl = `${clientBase()}/order/${order._id}?payment=phonepe&rt=${encodeURIComponent(signPaymentReturnToken(order._id))}`;
     const callbackUrl = `${apiBase(req)}/api/payments/phonepe/callback`;
 
     const { redirectUrl: payUrl } = await initiatePhonePePayment({ order, redirectUrl, callbackUrl, models: req.models });
@@ -132,7 +137,9 @@ export const phonePeOrderStatus = async (req, res) => {
     const { Order } = req.models;
     const order = await Order.findById(req.params.orderId);
     if (!order) return res.status(404).json({ message: "Order not found" });
-    assertCanViewOrder(req, order);
+    // Owner / staff / guest token — or the payment-return token (restricted
+    // response below: payment state, order number, total; no customer data).
+    assertCanViewPaymentStatus(req, order);
 
     let current = order;
     if (

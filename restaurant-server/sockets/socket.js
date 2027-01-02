@@ -106,7 +106,9 @@ export const initSocket = (httpServer) => {
         // Offline Edition: same device-bound session rule as REST (protect).
         // CLOUD mode: no DB work — only a local-server token is refused.
         const localMode = isLocalPrimary();
-        if (localMode && user.status === "Inactive") return next(new Error("Socket auth failed: account inactive"));
+        // Deactivated accounts are refused in EVERY mode, exactly like REST
+        // (authMiddleware accountInactive). This used to run only in LOCAL mode.
+        if (user.status === "Inactive") return next(new Error("Socket auth failed: account inactive"));
         const local = await checkLocalToken({ models: localMode ? getLocalAuthModels(conn) : null, decoded, user, localMode, path: null });
         if (!local.ok) return next(new Error(`Socket auth failed: ${local.body.reason || local.body.code}`));
         if (local.session) {
@@ -371,6 +373,27 @@ export const disconnectLocalSessions = (sids = []) => {
   return n;
 };
 
+/**
+ * Close every live socket of one user (e.g. the account was just deactivated).
+ * The handshake only runs on connect, so without this a deactivated waiter's
+ * open app kept receiving the staff feed; its reconnect is now refused
+ * (status check in io.use above). Never throws — the status change itself
+ * already succeeded in the database.
+ */
+export const disconnectUserSockets = (userId, reason = "ACCOUNT_INACTIVE") => {
+  if (!ioInstance || !userId) return 0;
+  const id = String(userId);
+  let n = 0;
+  for (const socket of ioInstance.sockets.sockets.values()) {
+    if (socket.userId === id) {
+      socket.emit("auth:session_ended", { reason });
+      socket.disconnect(true);
+      n++;
+    }
+  }
+  return n;
+};
+
 export const getIO = () => {
   if (!ioInstance) throw new Error("Socket.IO not initialized — call initSocket() first");
   return ioInstance;
@@ -411,7 +434,10 @@ export const emitNewOrderPendingConfirmation = (tenantKey, order) => {
 export const emitOrderConfirmed = (tenantKey, order) => {
   emit(rooms.staff(tenantKey), "order:confirmed", { order });
   emit(rooms.order(tenantKey, order._id), "order:confirmed", { order });
-  emit(rooms.tenant(tenantKey), "new-order", order); // legacy
+  // No tenant-room copy: the tenant room is joined by EVERY socket (guests,
+  // customers on the menu, chefs, riders, printers). The old legacy emit here
+  // sent the full order — customer name/phone, totals, history — to all of
+  // them, and no app listened to it (docs/performance-audit/10, 12).
 };
 
 // Reduced, chef-safe view of an order — mirrors kitchenController.js's
@@ -435,7 +461,7 @@ export const emitOrderStatusChanged = (tenantKey, order, previousStatus) => {
   emit(rooms.staff(tenantKey), "order:status_changed", payload);
   emit(rooms.order(tenantKey, order._id), "order:status_changed", payload);
   emit(rooms.kitchen(tenantKey), "order:status_changed", { order: toKitchenSafeOrder(order), previousStatus });
-  emit(rooms.tenant(tenantKey), "order-status-updated", order); // legacy
+  // No tenant-room copy (the old legacy "order-status-updated" leaked PII to every socket) — see emitOrderConfirmed.
 };
 
 export const emitOrderCancelled = (tenantKey, order, reason) => {
@@ -443,7 +469,7 @@ export const emitOrderCancelled = (tenantKey, order, reason) => {
   emit(rooms.staff(tenantKey), "order:cancelled", payload);
   emit(rooms.order(tenantKey, order._id), "order:cancelled", payload);
   emit(rooms.kitchen(tenantKey), "order:cancelled", { order: toKitchenSafeOrder(order), reason });
-  emit(rooms.tenant(tenantKey), "order-rejected", { order, reason }); // legacy
+  // No tenant-room copy (the old legacy "order-rejected" leaked PII to every socket) — see emitOrderConfirmed.
 };
 
 // Customer must NOT be able to trigger physical printing — these two

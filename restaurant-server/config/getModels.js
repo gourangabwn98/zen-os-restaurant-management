@@ -579,6 +579,10 @@ orderSchema.index({ status: 1, createdAt: -1 });
 // Newest-first lists and date-range filters (admin Orders "All", Invoices, Insights).
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ tableSession: 1 });
+// { user: 1, createdAt: -1 } ("my orders") is deliberately NOT declared here:
+// Mongoose autoIndex would build it on the first start after a deploy, i.e.
+// without a separate decision. It is a MANUAL index — config/manualIndexes.js,
+// built by hand (docs/performance-audit/16-index-staging-guide.md).
 // Staff performance & collections (services/staffReportService.js) reads one
 // date range per activity: taken (confirmedAt), served (deliveredAt),
 // completed (completedAt), payment recorded (paidAt).

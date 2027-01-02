@@ -10,12 +10,16 @@ import { ACCENT, TEXT_MUTED, TEXT_FAINT, GLASS_BG, GLASS_BORDER } from "../theme
 import { t, LanguageToggle } from "../i18n/index.jsx";
 import { BRAND } from "../brand.js";
 import { LOCAL_SERVER } from "../local/localAuth.js";
+import { showSessionNotice } from "../services/sessionEnd.js";
 import PinLogin from "../local/PinLogin.jsx";
 import { ACCENT as PIN_ACCENT } from "../theme.js";
 
 // Offline Edition: on the restaurant PC staff sign in with phone + PIN on an
 // approved device (src/local/). In the cloud the OTP login below is unchanged.
 export default function LoginPage() {
+  // Why the previous session ended (deactivated / expired) — set by
+  // services/sessionEnd.js before the redirect here; shown once.
+  useEffect(() => { showSessionNotice({ session: sessionStorage, notify: (m) => toast.error(m, { duration: 8000 }) }); }, []);
   return LOCAL_SERVER ? <LocalLoginPage /> : <OtpLoginPage />;
 }
 

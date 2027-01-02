@@ -195,7 +195,7 @@ export const getOrderById = async (req, res) => {
     assertCanViewOrder(req, order);
     res.json(order);
   } catch (err) {
-    res.status(err.statusCode || 500).json({ message: err.message });
+    res.status(err.statusCode || 500).json({ message: err.message, ...(typeof err.code === "string" && { code: err.code }) });
   }
 };
 

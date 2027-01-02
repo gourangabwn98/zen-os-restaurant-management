@@ -44,8 +44,17 @@ const makeModels = ({ orderCreate, orders = [] }) => {
           Object.entries(filter || {}).filter(([, v]) => v !== undefined),
         );
         if (Object.keys(clean).length === 0) return store[0] || null; // findOne({})
+        // Mirror MongoDB for the operator form the service uses so the
+        // lookup can use the partial index: { $eq: v, $type: "string" }.
+        const matches = (actual, cond) => {
+          if (cond && typeof cond === "object" && ("$eq" in cond || "$type" in cond)) {
+            if ("$type" in cond && cond.$type === "string" && typeof actual !== "string") return false;
+            return !("$eq" in cond) || String(actual) === String(cond.$eq);
+          }
+          return String(actual) === String(cond);
+        };
         return store.find((o) =>
-          Object.entries(clean).every(([k, v]) => String(o[k]) === String(v)),
+          Object.entries(clean).every(([k, v]) => matches(o[k], v)),
         ) || null;
       },
       create: orderCreate,
@@ -96,7 +105,7 @@ const run = async () => {
   });
 
   await test("a WITH-key order whose insert races (11000) DOES return the original by key", async () => {
-    const original = { _id: "orig", orderId: "ORD00005", idempotencyKey: "k-abc" };
+    const original = { _id: "orig", orderId: "ORD00005", idempotencyKey: "k-abc", user: "cust1" }; // placed by the same customer who retries
     const err = new Error("E11000 duplicate key error");
     err.code = 11000;
     err.keyPattern = { idempotencyKey: 1 };
@@ -115,7 +124,7 @@ const run = async () => {
   });
 
   await test("re-sending the same key returns the same order without a second insert", async () => {
-    const existing = { _id: "e1", orderId: "ORD00007", idempotencyKey: "k-dup" };
+    const existing = { _id: "e1", orderId: "ORD00007", idempotencyKey: "k-dup", user: "cust1" }; // placed by the same customer who retries
     let createCalls = 0;
     const models = makeModels({
       orders: [existing],

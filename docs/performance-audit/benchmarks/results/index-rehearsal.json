@@ -1,0 +1,532 @@
+{
+  "guardProdLikeName": [
+    2,
+    "refusing: database \"zen_prodlike\" does not look like staging (name must contain staging/stage/test)"
+  ],
+  "guardMismatch": [
+    2,
+    "refusing: pass --confirm-database <the database name> matching the URI's database"
+  ],
+  "prodLikeHasIndexAfterRefusal": false,
+  "readOnly": {
+    "database": "zen_rehearsal_staging",
+    "applied": false,
+    "spec": {
+      "key": {
+        "user": 1,
+        "createdAt": -1
+      },
+      "name": "user_1_createdAt_-1"
+    },
+    "before": {
+      "collection": {
+        "count": 75001,
+        "sizeBytes": 67783529,
+        "avgObjSize": 903,
+        "totalIndexSizeBytes": 15753216,
+        "nindexes": 12
+      },
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "orderId_1",
+          "key": {
+            "orderId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "idempotencyKey_str_unique",
+          "key": {
+            "idempotencyKey": 1
+          },
+          "unique": true,
+          "partialFilterExpression": {
+            "idempotencyKey": {
+              "$type": "string"
+            }
+          }
+        },
+        {
+          "name": "status_1_createdAt_-1",
+          "key": {
+            "status": 1,
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "createdAt_-1",
+          "key": {
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "tableSession_1",
+          "key": {
+            "tableSession": 1
+          }
+        },
+        {
+          "name": "confirmedAt_-1",
+          "key": {
+            "confirmedAt": -1
+          }
+        },
+        {
+          "name": "deliveredAt_-1",
+          "key": {
+            "deliveredAt": -1
+          }
+        },
+        {
+          "name": "completedAt_-1",
+          "key": {
+            "completedAt": -1
+          }
+        },
+        {
+          "name": "paidAt_-1",
+          "key": {
+            "paidAt": -1
+          }
+        },
+        {
+          "name": "parentOrder_1",
+          "key": {
+            "parentOrder": 1
+          },
+          "partialFilterExpression": {
+            "parentOrder": {
+              "$type": "objectId"
+            }
+          }
+        },
+        {
+          "name": "payment.merchantTransactionId_1",
+          "key": {
+            "payment.merchantTransactionId": 1
+          },
+          "partialFilterExpression": {
+            "payment.merchantTransactionId": {
+              "$type": "string"
+            }
+          }
+        }
+      ],
+      "myOrders": [
+        {
+          "sample": "customer with 38 orders",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "createdAt_-1",
+          "nReturned": 20,
+          "totalKeysExamined": 38060,
+          "totalDocsExamined": 38060,
+          "executionTimeMillis": 55,
+          "inMemorySort": false
+        },
+        {
+          "sample": "customer with 1 order",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "createdAt_-1",
+          "nReturned": 1,
+          "totalKeysExamined": 75001,
+          "totalDocsExamined": 75001,
+          "executionTimeMillis": 104,
+          "inMemorySort": false
+        }
+      ]
+    },
+    "equivalent": []
+  },
+  "diffBefore": {
+    "note": "missingDeclared = indexes Mongoose autoIndex WOULD BUILD on the next server start against this database",
+    "missingDeclared": [],
+    "manual": [
+      {
+        "collection": "orders",
+        "name": "user_1_createdAt_-1",
+        "key": {
+          "user": 1,
+          "createdAt": -1
+        },
+        "present": false
+      }
+    ],
+    "extra": []
+  },
+  "apply": {
+    "database": "zen_rehearsal_staging",
+    "applied": true,
+    "spec": {
+      "key": {
+        "user": 1,
+        "createdAt": -1
+      },
+      "name": "user_1_createdAt_-1"
+    },
+    "before": {
+      "collection": {
+        "count": 75001,
+        "sizeBytes": 67783529,
+        "avgObjSize": 903,
+        "totalIndexSizeBytes": 15753216,
+        "nindexes": 12
+      },
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "orderId_1",
+          "key": {
+            "orderId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "idempotencyKey_str_unique",
+          "key": {
+            "idempotencyKey": 1
+          },
+          "unique": true,
+          "partialFilterExpression": {
+            "idempotencyKey": {
+              "$type": "string"
+            }
+          }
+        },
+        {
+          "name": "status_1_createdAt_-1",
+          "key": {
+            "status": 1,
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "createdAt_-1",
+          "key": {
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "tableSession_1",
+          "key": {
+            "tableSession": 1
+          }
+        },
+        {
+          "name": "confirmedAt_-1",
+          "key": {
+            "confirmedAt": -1
+          }
+        },
+        {
+          "name": "deliveredAt_-1",
+          "key": {
+            "deliveredAt": -1
+          }
+        },
+        {
+          "name": "completedAt_-1",
+          "key": {
+            "completedAt": -1
+          }
+        },
+        {
+          "name": "paidAt_-1",
+          "key": {
+            "paidAt": -1
+          }
+        },
+        {
+          "name": "parentOrder_1",
+          "key": {
+            "parentOrder": 1
+          },
+          "partialFilterExpression": {
+            "parentOrder": {
+              "$type": "objectId"
+            }
+          }
+        },
+        {
+          "name": "payment.merchantTransactionId_1",
+          "key": {
+            "payment.merchantTransactionId": 1
+          },
+          "partialFilterExpression": {
+            "payment.merchantTransactionId": {
+              "$type": "string"
+            }
+          }
+        }
+      ],
+      "myOrders": [
+        {
+          "sample": "customer with 38 orders",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "createdAt_-1",
+          "nReturned": 20,
+          "totalKeysExamined": 38130,
+          "totalDocsExamined": 38130,
+          "executionTimeMillis": 55,
+          "inMemorySort": false
+        },
+        {
+          "sample": "customer with 1 order",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "createdAt_-1",
+          "nReturned": 1,
+          "totalKeysExamined": 75001,
+          "totalDocsExamined": 75001,
+          "executionTimeMillis": 104,
+          "inMemorySort": false
+        }
+      ]
+    },
+    "equivalent": [],
+    "createResult": "user_1_createdAt_-1",
+    "buildMs": 283,
+    "buildsInProgress": 0,
+    "after": {
+      "collection": {
+        "count": 75001,
+        "sizeBytes": 67783529,
+        "avgObjSize": 903,
+        "totalIndexSizeBytes": 17104896,
+        "nindexes": 13
+      },
+      "indexPresent": true,
+      "myOrders": [
+        {
+          "sample": "customer with 38 orders",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 20,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        },
+        {
+          "sample": "customer with 1 order",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 1,
+          "totalKeysExamined": 1,
+          "totalDocsExamined": 1,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        }
+      ]
+    }
+  },
+  "applyAgain": {
+    "database": "zen_rehearsal_staging",
+    "applied": false,
+    "spec": {
+      "key": {
+        "user": 1,
+        "createdAt": -1
+      },
+      "name": "user_1_createdAt_-1"
+    },
+    "before": {
+      "collection": {
+        "count": 75001,
+        "sizeBytes": 67783529,
+        "avgObjSize": 903,
+        "totalIndexSizeBytes": 17104896,
+        "nindexes": 13
+      },
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "orderId_1",
+          "key": {
+            "orderId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "idempotencyKey_str_unique",
+          "key": {
+            "idempotencyKey": 1
+          },
+          "unique": true,
+          "partialFilterExpression": {
+            "idempotencyKey": {
+              "$type": "string"
+            }
+          }
+        },
+        {
+          "name": "status_1_createdAt_-1",
+          "key": {
+            "status": 1,
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "createdAt_-1",
+          "key": {
+            "createdAt": -1
+          }
+        },
+        {
+          "name": "tableSession_1",
+          "key": {
+            "tableSession": 1
+          }
+        },
+        {
+          "name": "confirmedAt_-1",
+          "key": {
+            "confirmedAt": -1
+          }
+        },
+        {
+          "name": "deliveredAt_-1",
+          "key": {
+            "deliveredAt": -1
+          }
+        },
+        {
+          "name": "completedAt_-1",
+          "key": {
+            "completedAt": -1
+          }
+        },
+        {
+          "name": "paidAt_-1",
+          "key": {
+            "paidAt": -1
+          }
+        },
+        {
+          "name": "parentOrder_1",
+          "key": {
+            "parentOrder": 1
+          },
+          "partialFilterExpression": {
+            "parentOrder": {
+              "$type": "objectId"
+            }
+          }
+        },
+        {
+          "name": "payment.merchantTransactionId_1",
+          "key": {
+            "payment.merchantTransactionId": 1
+          },
+          "partialFilterExpression": {
+            "payment.merchantTransactionId": {
+              "$type": "string"
+            }
+          }
+        },
+        {
+          "name": "user_1_createdAt_-1",
+          "key": {
+            "user": 1,
+            "createdAt": -1
+          }
+        }
+      ],
+      "myOrders": [
+        {
+          "sample": "customer with 38 orders",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 20,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        },
+        {
+          "sample": "customer with 1 order",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 1,
+          "totalKeysExamined": 1,
+          "totalDocsExamined": 1,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        }
+      ]
+    },
+    "equivalent": [
+      {
+        "name": "user_1_createdAt_-1",
+        "key": {
+          "user": 1,
+          "createdAt": -1
+        }
+      }
+    ],
+    "createResult": "skipped: an index with the same key already exists",
+    "buildsInProgress": 0,
+    "after": {
+      "collection": {
+        "count": 75001,
+        "sizeBytes": 67783529,
+        "avgObjSize": 903,
+        "totalIndexSizeBytes": 17104896,
+        "nindexes": 13
+      },
+      "indexPresent": true,
+      "myOrders": [
+        {
+          "sample": "customer with 38 orders",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 20,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        },
+        {
+          "sample": "customer with 1 order",
+          "stages": "LIMIT > FETCH > IXSCAN",
+          "index": "user_1_createdAt_-1",
+          "nReturned": 1,
+          "totalKeysExamined": 1,
+          "totalDocsExamined": 1,
+          "executionTimeMillis": 0,
+          "inMemorySort": false
+        }
+      ]
+    }
+  },
+  "diffAfter": {
+    "note": "missingDeclared = indexes Mongoose autoIndex WOULD BUILD on the next server start against this database",
+    "missingDeclared": [],
+    "manual": [
+      {
+        "collection": "orders",
+        "name": "user_1_createdAt_-1",
+        "key": {
+          "user": 1,
+          "createdAt": -1
+        },
+        "present": true
+      }
+    ],
+    "extra": []
+  }
+}

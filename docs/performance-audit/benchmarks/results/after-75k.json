@@ -1,0 +1,981 @@
+{
+  "historicOrders": 75000,
+  "startedAt": "2027-01-02T17:50:04.134Z",
+  "node": "v26.13.1",
+  "seed": {
+    "ms": 6694,
+    "orders": 75135,
+    "avgOrderBytes": 2240,
+    "collectionBytes": 168314997
+  },
+  "boot": {
+    "msToHealthy": 2021,
+    "firstDashboardMs": 351.1,
+    "memAfterSettle": {
+      "t": 9488,
+      "rss": 174878720,
+      "heapUsed": 70970656
+    },
+    "memPeakDuringBoot": 175681536
+  },
+  "reads": {
+    "admin dashboard": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 259.5,
+        "p95": 289.17,
+        "p99": 296.41,
+        "max": 296.41,
+        "mean": 262.37
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 421,
+        "p95": 487,
+        "p99": 516,
+        "max": 516,
+        "mean": 429.8
+      },
+      "wireBytes": 839,
+      "rawBytes": 839,
+      "gzip": "none",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 12,
+      "sequentialRoundTrips": 3,
+      "commandMix": {
+        "find:users": 1,
+        "find:restaurantprofiles": 1,
+        "aggregate:tables": 1,
+        "count:orders": 1,
+        "count:invoices": 1,
+        "count:users": 1,
+        "aggregate:menuitems": 1,
+        "aggregate:orders": 5
+      }
+    },
+    "admin sidebar counts": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 3.04,
+        "p95": 4.12,
+        "p99": 4.6,
+        "max": 4.6,
+        "mean": 3.14
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 7,
+        "p95": 11,
+        "p99": 17,
+        "max": 17,
+        "mean": 6.83
+      },
+      "wireBytes": 181,
+      "rawBytes": 181,
+      "gzip": "none",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 8,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 1,
+        "aggregate:tables": 1,
+        "aggregate:orders": 6
+      }
+    },
+    "admin orders live": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 21.6,
+        "p95": 26.08,
+        "p99": 28.1,
+        "max": 28.1,
+        "mean": 21.96
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 9,
+        "p95": 12,
+        "p99": 22,
+        "max": 22,
+        "mean": 9
+      },
+      "wireBytes": 28868,
+      "rawBytes": 362269,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 6,
+      "sequentialRoundTrips": 5,
+      "commandMix": {
+        "find:users": 2,
+        "aggregate:orders": 1,
+        "find:orders": 1,
+        "getMore:": 2
+      }
+    },
+    "admin orders all p1+summary": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 248.56,
+        "p95": 308.02,
+        "p99": 309.91,
+        "max": 309.91,
+        "mean": 256.94
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 292,
+        "p95": 350,
+        "p99": 350,
+        "max": 350,
+        "mean": 299.54
+      },
+      "wireBytes": 5072,
+      "rawBytes": 54071,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 5,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 2,
+        "find:orders": 1,
+        "aggregate:orders": 2
+      }
+    },
+    "admin orders search": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 122.81,
+        "p95": 134.11,
+        "p99": 150.48,
+        "max": 150.48,
+        "mean": 124.42
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 124,
+        "p95": 136,
+        "p99": 151,
+        "max": 151,
+        "mean": 125.77
+      },
+      "wireBytes": 4979,
+      "rawBytes": 54761,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 4,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 2,
+        "find:orders": 1,
+        "aggregate:orders": 1
+      }
+    },
+    "waiter orders (limit 100)": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 68.68,
+        "p95": 86.6,
+        "p99": 89.44,
+        "max": 89.44,
+        "mean": 70.14
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 65,
+        "p95": 87,
+        "p99": 88,
+        "max": 88,
+        "mean": 66.71
+      },
+      "wireBytes": 21741,
+      "rawBytes": 268699,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 4,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 2,
+        "find:orders": 1,
+        "aggregate:orders": 1
+      }
+    },
+    "kitchen orders": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 2.8,
+        "p95": 3.63,
+        "p99": 3.84,
+        "max": 3.84,
+        "mean": 2.87
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "max": 2,
+        "mean": 0.91
+      },
+      "wireBytes": 642,
+      "rawBytes": 3444,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 2,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 1,
+        "find:orders": 1
+      }
+    },
+    "menu (customer)": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 7.78,
+        "p95": 16.27,
+        "p99": 18.28,
+        "max": 18.28,
+        "mean": 8.7
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 9,
+        "p95": 16,
+        "p99": 19,
+        "max": 19,
+        "mean": 9.4
+      },
+      "wireBytes": 2434,
+      "rawBytes": 83803,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 9,
+      "sequentialRoundTrips": 3,
+      "commandMix": {
+        "find:restaurantprofiles": 1,
+        "find:recipes": 1,
+        "find:categories": 4,
+        "update:menuitems": 1,
+        "find:menuitems": 1,
+        "getMore:": 1
+      }
+    },
+    "restaurant profile": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 1.42,
+        "p95": 1.78,
+        "p99": 2.21,
+        "max": 2.21,
+        "mean": 1.43
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 1,
+        "mean": 0.43
+      },
+      "wireBytes": 748,
+      "rawBytes": 1440,
+      "gzip": "gzip",
+      "cacheControl": "no-store",
+      "etag": true,
+      "dbCommands": 1,
+      "sequentialRoundTrips": 1,
+      "commandMix": {
+        "find:restaurantprofiles": 1
+      }
+    },
+    "customer my orders": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 9.74,
+        "p95": 17.87,
+        "p99": 31.11,
+        "max": 31.11,
+        "mean": 10.96
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 2,
+        "p95": 4,
+        "p99": 5,
+        "max": 5,
+        "mean": 1.86
+      },
+      "wireBytes": 4478,
+      "rawBytes": 71439,
+      "gzip": "gzip",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 2,
+      "sequentialRoundTrips": 2,
+      "commandMix": {
+        "find:users": 1,
+        "find:orders": 1
+      }
+    },
+    "cart quote": {
+      "status": 200,
+      "latency": {
+        "n": 35,
+        "p50": 3.85,
+        "p95": 5.32,
+        "p99": 5.81,
+        "max": 5.81,
+        "mean": 3.97
+      },
+      "dbTimeSum": {
+        "n": 35,
+        "p50": 2,
+        "p95": 5,
+        "p99": 6,
+        "max": 6,
+        "mean": 2.37
+      },
+      "wireBytes": 351,
+      "rawBytes": 351,
+      "gzip": "none",
+      "cacheControl": null,
+      "etag": true,
+      "dbCommands": 6,
+      "sequentialRoundTrips": 4,
+      "commandMix": {
+        "find:users": 1,
+        "find:restaurantprofiles": 1,
+        "find:categories": 1,
+        "update:menuitems": 1,
+        "find:menuitems": 2
+      }
+    }
+  },
+  "lifecycleStatusCodes": {
+    "place": 201,
+    "confirm": 200,
+    "ready": 200,
+    "deliver": 200
+  },
+  "guestSocketExposure": {
+    "events": [],
+    "bytes": 0,
+    "containsGuestPhone": false,
+    "containsStatusHistory": false,
+    "containsGuestName": false
+  },
+  "chefSocketExposure": {
+    "events": [
+      "kot:created",
+      "order:status_changed",
+      "order:status_changed",
+      "order:status_changed"
+    ],
+    "containsGuestPhone": false,
+    "containsGuestName": false,
+    "containsTotal": false
+  },
+  "eventsPerLifecycle": {
+    "admin": {
+      "events": 8,
+      "bytes": 18158
+    },
+    "waiter": {
+      "events": 8,
+      "bytes": 18158
+    },
+    "chef": {
+      "events": 4,
+      "bytes": 2033
+    }
+  },
+  "replay": {
+    "status": 200,
+    "sameOrder": true,
+    "ordersCreated": 0,
+    "ms": 4.7
+  },
+  "lifecycle": {
+    "duplicateOrderQuery": {
+      "serverFilterShape": "{\"idempotencyKey\":{\"$eq\":\"string\",\"$type\":\"string\"}}",
+      "ms": {
+        "n": 28,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "max": 1,
+        "mean": 0.89
+      }
+    },
+    "http": {
+      "placeOrder": {
+        "n": 28,
+        "p50": 25.83,
+        "p95": 33.01,
+        "p99": 33.13,
+        "max": 33.13,
+        "mean": 26.07
+      },
+      "acceptAndSendToKitchen": {
+        "n": 28,
+        "p50": 17.43,
+        "p95": 20.21,
+        "p99": 20.74,
+        "max": 20.74,
+        "mean": 17.6
+      },
+      "chefReady": {
+        "n": 28,
+        "p50": 7.65,
+        "p95": 8.95,
+        "p99": 9.21,
+        "max": 9.21,
+        "mean": 7.63
+      },
+      "waiterServed": {
+        "n": 28,
+        "p50": 7.8,
+        "p95": 9.37,
+        "p99": 10.11,
+        "max": 10.11,
+        "mean": 8.06
+      }
+    },
+    "dbCommands": {
+      "placeOrder": 17,
+      "acceptAndSendToKitchen": 11
+    },
+    "sequentialRoundTrips": {
+      "placeOrder": 12,
+      "acceptAndSendToKitchen": 11,
+      "chefReady": 4
+    },
+    "socketEventLatency": {
+      "customer→admin order:new (from request start)": {
+        "n": 28,
+        "p50": 25.24,
+        "p95": 32.41,
+        "p99": 32.41,
+        "max": 32.41,
+        "mean": 25.55
+      },
+      "customer→waiter order:new (from request start)": {
+        "n": 28,
+        "p50": 25.3,
+        "p95": 32.48,
+        "p99": 32.5,
+        "max": 32.5,
+        "mean": 25.63
+      },
+      "admin order:new minus HTTP response (neg = event first)": {
+        "n": 28,
+        "p50": -0.68,
+        "p95": -0.54,
+        "p99": -0.52,
+        "max": -0.52,
+        "mean": -0.68
+      },
+      "waiter accept→chef kot:created": {
+        "n": 28,
+        "p50": 16.4,
+        "p95": 19.18,
+        "p99": 19.72,
+        "max": 19.72,
+        "mean": 16.54
+      },
+      "waiter accept→chef status PREPARING": {
+        "n": 28,
+        "p50": 17.35,
+        "p95": 20.06,
+        "p99": 20.65,
+        "max": 20.65,
+        "mean": 17.46
+      },
+      "waiter accept→admin status PREPARING": {
+        "n": 28,
+        "p50": 17.2,
+        "p95": 19.95,
+        "p99": 20.54,
+        "max": 20.54,
+        "mean": 17.34
+      },
+      "chef READY→admin": {
+        "n": 28,
+        "p50": 7.29,
+        "p95": 8.6,
+        "p99": 8.79,
+        "max": 8.79,
+        "mean": 7.24
+      },
+      "chef READY→waiter": {
+        "n": 28,
+        "p50": 7.35,
+        "p95": 8.67,
+        "p99": 8.85,
+        "max": 8.85,
+        "mean": 7.31
+      },
+      "waiter DELIVERED→admin": {
+        "n": 28,
+        "p50": 7.14,
+        "p95": 8.69,
+        "p99": 9.47,
+        "max": 9.47,
+        "mean": 7.32
+      }
+    }
+  },
+  "dashboardRefetchPerEvent": {
+    "n": 18,
+    "p50": 252.13,
+    "p95": 280.22,
+    "p99": 280.22,
+    "max": 280.22,
+    "mean": 255.22
+  },
+  "sidebarCountsRefetchPerEvent": {
+    "n": 18,
+    "p50": 3.26,
+    "p95": 4.81,
+    "p99": 4.81,
+    "max": 4.81,
+    "mean": 3.36
+  },
+  "burst20": {
+    "statuses": {
+      "201": 20
+    },
+    "http": {
+      "n": 20,
+      "p50": 158.01,
+      "p95": 164.42,
+      "p99": 165.34,
+      "max": 165.34,
+      "mean": 157.44
+    },
+    "adminReceived": 20,
+    "adminLastEventMs": 182.2,
+    "eventLoop": {
+      "min": 9.486336,
+      "mean": 15.799701735849057,
+      "p50": 15.687679,
+      "p95": 18.153471,
+      "p99": 22.249471,
+      "max": 22.986751
+    },
+    "cpu": {
+      "userMs": 234,
+      "systemMs": 16,
+      "wallMs": 1687.0630999999994,
+      "pct": 14.818651418550976
+    }
+  },
+  "reconnect": {
+    "orderPlacedWhileDisconnected": 201,
+    "adminReceivedMissedEventAfterReconnect": false,
+    "adminReconnected": true,
+    "note": "apps recover by refetching on 'connect' (useLiveOrders / kitchen backfill), not by replay"
+  },
+  "idle15s": {
+    "eventLoop": {
+      "min": 10.510336,
+      "mean": 15.651618969760166,
+      "p50": 15.622143,
+      "p95": 16.310271,
+      "p99": 16.744447,
+      "max": 20.119551
+    },
+    "cpu": {
+      "userMs": 78,
+      "systemMs": 0,
+      "wallMs": 15011.147199999992,
+      "pct": 0.5196138506988995
+    },
+    "dbCommands": 31,
+    "commandMix": {
+      "find:restaurantprofiles": 4,
+      "find:orders": 6,
+      "find:deliveryjobs": 6,
+      "find:deliveryoffers": 3,
+      "find:deliverypartnerstates": 6,
+      "aggregate:deliveryjobs": 3,
+      "update:notificationlogs": 2,
+      "findAndModify:notificationlogs": 1
+    },
+    "mem": {
+      "rss": 161140736,
+      "heapUsed": 56056752,
+      "heapTotal": 60772352,
+      "external": 24572822
+    }
+  },
+  "plans": [
+    {
+      "name": "duplicate-order lookup, plain equality { idempotencyKey: k }",
+      "stages": "LIMIT > COLLSCAN",
+      "indexes": [],
+      "nReturned": 0,
+      "totalKeysExamined": 0,
+      "totalDocsExamined": 75186,
+      "ms": 69
+    },
+    {
+      "name": "duplicate-order lookup, { $eq: k, $type: 'string' }",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "idempotencyKey_str_unique"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 0,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=AWAITING_PAYMENT",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 1,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=PENDING_CONFIRMATION",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 22,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=CONFIRMED",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 5,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=PREPARING",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 5,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=READY",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 5,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "sidebar count status=DELIVERED",
+      "stages": "COUNT > COUNT_SCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 34,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "customer my orders with {user,createdAt} index present?",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "user_1_createdAt_-1"
+      ],
+      "nReturned": 20,
+      "totalKeysExamined": 20,
+      "totalDocsExamined": 20,
+      "ms": 0
+    },
+    {
+      "name": "dashboard: all-time revenue (PAID, !CANCELLED)",
+      "stages": "PROJECTION_SIMPLE > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 70701,
+      "totalKeysExamined": 70768,
+      "totalDocsExamined": 70767,
+      "ms": 245
+    },
+    {
+      "name": "dashboard: ordersByStatus ($group all)",
+      "stages": "PROJECTION_SIMPLE > COLLSCAN",
+      "indexes": [],
+      "nReturned": 75186,
+      "totalKeysExamined": 0,
+      "totalDocsExamined": 75186,
+      "ms": 139
+    },
+    {
+      "name": "dashboard: today revenue",
+      "stages": "PROJECTION_SIMPLE > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 113,
+      "totalKeysExamined": 181,
+      "totalDocsExamined": 179,
+      "ms": 1
+    },
+    {
+      "name": "admin live scope ($or status|createdAt)",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "createdAt_-1"
+      ],
+      "nReturned": 186,
+      "totalKeysExamined": 75186,
+      "totalDocsExamined": 75186,
+      "ms": 231
+    },
+    {
+      "name": "admin all p1 (no filter, sort createdAt)",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "createdAt_-1"
+      ],
+      "nReturned": 20,
+      "totalKeysExamined": 20,
+      "totalDocsExamined": 20,
+      "ms": 0
+    },
+    {
+      "name": "admin summary (COMPLETED+PAID, no date)",
+      "stages": "PROJECTION_SIMPLE > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 70701,
+      "totalKeysExamined": 70701,
+      "totalDocsExamined": 70701,
+      "ms": 237
+    },
+    {
+      "name": "admin search regex (orderId|guestName|guestPhone)",
+      "stages": "SUBPLAN > LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "createdAt_-1"
+      ],
+      "nReturned": 20,
+      "totalKeysExamined": 683,
+      "totalDocsExamined": 683,
+      "ms": 2
+    },
+    {
+      "name": "admin filter type+payment (DINE_IN, PENDING)",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "createdAt_-1"
+      ],
+      "nReturned": 20,
+      "totalKeysExamined": 41,
+      "totalDocsExamined": 41,
+      "ms": 0
+    },
+    {
+      "name": "customer my orders {user}",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "user_1_createdAt_-1"
+      ],
+      "nReturned": 20,
+      "totalKeysExamined": 20,
+      "totalDocsExamined": 20,
+      "ms": 0
+    },
+    {
+      "name": "kitchen board status $in",
+      "stages": "FETCH > SORT_MERGE > IXSCAN > IXSCAN > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1",
+        "status_1_createdAt_-1",
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 12,
+      "totalKeysExamined": 12,
+      "totalDocsExamined": 12,
+      "ms": 0
+    },
+    {
+      "name": "auto-send tick",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 4,
+      "totalDocsExamined": 4,
+      "ms": 0
+    },
+    {
+      "name": "pay-first expiry tick",
+      "stages": "LIMIT > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 0,
+      "totalDocsExamined": 0,
+      "ms": 0
+    },
+    {
+      "name": "delivery tick pending",
+      "stages": "FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 0,
+      "totalKeysExamined": 13,
+      "totalDocsExamined": 12,
+      "ms": 0
+    },
+    {
+      "name": "insights 30d revenue by item ($unwind)",
+      "stages": "PROJECTION_SIMPLE > FETCH > IXSCAN",
+      "indexes": [
+        "status_1_createdAt_-1"
+      ],
+      "nReturned": 5477,
+      "totalKeysExamined": 5545,
+      "totalDocsExamined": 5543,
+      "ms": 28
+    },
+    {
+      "name": "table session open by table",
+      "stages": "FETCH > IXSCAN",
+      "indexes": [
+        "tableNo_1_status_1"
+      ],
+      "nReturned": 1,
+      "totalKeysExamined": 1,
+      "totalDocsExamined": 1,
+      "ms": 0
+    },
+    {
+      "name": "duty check (AttendanceSession employee+OPEN)",
+      "stages": "FETCH > IXSCAN",
+      "indexes": [
+        "one_open_session_per_employee"
+      ],
+      "nReturned": 1,
+      "totalKeysExamined": 1,
+      "totalDocsExamined": 1,
+      "ms": 0
+    }
+  ],
+  "indexes": {
+    "orders": [
+      {
+        "key": {
+          "_id": 1
+        }
+      },
+      {
+        "key": {
+          "orderId": 1
+        },
+        "unique": true
+      },
+      {
+        "key": {
+          "idempotencyKey": 1
+        },
+        "partial": true,
+        "unique": true
+      },
+      {
+        "key": {
+          "status": 1,
+          "createdAt": -1
+        }
+      },
+      {
+        "key": {
+          "createdAt": -1
+        }
+      },
+      {
+        "key": {
+          "tableSession": 1
+        }
+      },
+      {
+        "key": {
+          "user": 1,
+          "createdAt": -1
+        }
+      },
+      {
+        "key": {
+          "confirmedAt": -1
+        }
+      },
+      {
+        "key": {
+          "deliveredAt": -1
+        }
+      },
+      {
+        "key": {
+          "completedAt": -1
+        }
+      },
+      {
+        "key": {
+          "paidAt": -1
+        }
+      },
+      {
+        "key": {
+          "parentOrder": 1
+        },
+        "partial": true
+      },
+      {
+        "key": {
+          "payment.merchantTransactionId": 1
+        },
+        "partial": true
+      }
+    ]
+  },
+  "serverLogTail": []
+}

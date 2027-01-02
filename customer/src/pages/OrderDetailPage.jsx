@@ -90,9 +90,15 @@ export default function OrderDetailPage() {
     finally { setStartingEdit(false); }
   };
 
+  // The order itself needs a login (or this device's guest token) — the API
+  // never returns it to an anonymous visitor. 401 → offer the login.
+  const [loginNeeded, setLoginNeeded] = useState(false);
   const load = useCallback(() => {
     setError(null);
-    getOrder(id).then((r) => setOrder(r.data)).catch(() => setError("Couldn't load this order"));
+    getOrder(id).then((r) => { setOrder(r.data); setLoginNeeded(false); }).catch((err) => {
+      if (err?.response?.status === 401) setLoginNeeded(true);
+      setError("Couldn't load this order");
+    });
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
@@ -100,6 +106,7 @@ export default function OrderDetailPage() {
 
   // ── Realtime updates via socket, with a light polling fallback ───────────
   useEffect(() => {
+    if (loginNeeded) return undefined; // nothing to poll until they log in
     const guestToken = getGuestOrderToken(id);
     const unsubscribe = subscribeToOrder(id, guestToken, (updated) => setOrder(updated));
 
@@ -107,7 +114,7 @@ export default function OrderDetailPage() {
     // cheap insurance, matches the original app's pre-Phase-3 behaviour.
     const poll = setInterval(load, 15000);
     return () => { unsubscribe(); clearInterval(poll); };
-  }, [id, load]);
+  }, [id, load, loginNeeded]);
 
   // ── Returned from PhonePe's hosted page (?payment=phonepe) ──────────────
   // The redirect landing is NOT proof of payment — the backend does its own
@@ -118,10 +125,30 @@ export default function OrderDetailPage() {
   const [payInfo, setPayInfo] = useState(null);
   const [verifying, setVerifying] = useState(false);
   const returned = Boolean(new URLSearchParams(search).get("payment"));
+  // Short-lived payment-return token from the PhonePe redirect URL: lets the
+  // status poll work even if the customer comes back without their login.
+  // It only ever unlocks the payment status (no order details). Kept for this
+  // tab in sessionStorage and removed from the address bar at once, so it
+  // doesn't stay in the browser history, a screenshot or a shared link.
+  const urlReturnToken = new URLSearchParams(search).get("rt");
+  const [returnToken] = useState(() => {
+    const key = `zen:paymentReturn:${id}`;
+    try {
+      if (urlReturnToken) { sessionStorage.setItem(key, urlReturnToken); return urlReturnToken; }
+      return sessionStorage.getItem(key);
+    } catch { return urlReturnToken || null; }
+  });
+  useEffect(() => {
+    if (!urlReturnToken) return;
+    const params = new URLSearchParams(search);
+    params.delete("rt");
+    const rest = params.toString();
+    nav({ search: rest ? `?${rest}` : "" }, { replace: true }); // replaces this history entry
+  }, [urlReturnToken]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the token arrives
   const refreshPayInfo = useCallback(async () => {
-    try { const { data } = await getPhonePePaymentStatus(id); setPayInfo(data); return data; }
+    try { const { data } = await getPhonePePaymentStatus(id, returnToken); setPayInfo(data); return data; }
     catch { return null; }
-  }, [id]);
+  }, [id, returnToken]);
   useEffect(() => {
     if (!returned) return;
     let stopped = false; let tries = 0; setVerifying(true);
@@ -185,6 +212,20 @@ export default function OrderDetailPage() {
     return `upi://pay?pa=${encodeURIComponent(profile.upiId)}&pn=${payee}&am=${order.total}&tn=${note}&cu=INR`;
   }, [order, profile]);
 
+  if (loginNeeded) {
+    const toLogin = () => nav("/login", { state: { from: `/order/${id}${search}` } });
+    return (
+      <div className="empty" role="alert">
+        {payInfo && (
+          <PaymentOutcome info={payInfo} verifying={verifying}
+            order={{ paymentMethod: payInfo.paymentMethod, orderId: payInfo.orderNumber, total: payInfo.total }} />
+        )}
+        <h4 style={{ marginTop: 16 }}>Log in to see your order</h4>
+        <p className="small">For your privacy, order details are shown only to the account that placed the order.</p>
+        <Button onClick={toLogin}>Log in</Button>
+      </div>
+    );
+  }
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!order) return <Loader label="Loading order…" />;
 

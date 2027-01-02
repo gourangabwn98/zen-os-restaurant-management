@@ -1,6 +1,8 @@
 // ─── src/services/adminService.js ────────────────────────────────────────────
 import api from "./api.js";
 export const getDashboard = () => api.get("/admin/dashboard");
+// Sidebar badge only — indexed counts, cheap enough for every order event.
+export const getDashboardCounts = () => api.get("/admin/dashboard/counts");
 // Revenue by item / category + making cost, aggregated server-side ({ from, to } ISO).
 export const getSalesInsights = (params) => api.get("/admin/insights/sales", { params });
 export const getInsightsOverview = (params) => api.get("/admin/insights/overview", { params });

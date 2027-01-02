@@ -124,7 +124,7 @@ await test("place order: same order, fewer round trips; idempotent replay still 
   assert.deepEqual(world.writes, ["TableSession.create", "Table.updateOne", "Order.create", "TableSession.addOrder"]);
   assert.ok(trips < 11.5, `~${trips.toFixed(1)} round trips in a row (was ~12.5)`);
 
-  const replay = placeModels({ existing: { _id: "o0", orderId: "ORD0" } });
+  const replay = placeModels({ existing: { _id: "o0", orderId: "ORD0", user: WAITER._id } }); // the same waiter retrying
   const r = await placeOrderTx({ req: { models: replay.models, db: {}, user: WAITER }, body });
   assert.equal(r.alreadyExisted, true);
   assert.equal(r.order.orderId, "ORD0");
